@@ -1,5 +1,7 @@
 .venv/
 .env
+.env.*
+!.env.example
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -9,3 +11,10 @@ dist/
 terraform/.terraform/
 terraform/*.tfstate
 terraform/*.tfstate.*
+instance/*
+!instance/accounts.sqlite
+!instance/search.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+evaluation/runs/

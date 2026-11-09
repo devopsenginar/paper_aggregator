@@ -1,0 +1,25 @@
+FIELDNOTES — Cloud computing
+
+3 new papers · November 09, 2026
+
+ANALYTICAL CLOUD SYSTEM ERI Digital health analysis using Spectral analysis in AI
+Elena van Dijk
+Apr 30, 2121 · 0 citations (Crossref) · Access unknown
+Abstract unavailable from the current sources.
+https://doi.org/10.47363/jeast/2021/vid/1006
+
+Future VLSI Architectures for Neuromorphic Computing, Edge AI and Sustainable Systems
+R Bhaskar Nihal Varma
+Jul 25, 2027 · 0 citations (Crossref) · Access unknown
+The future of Very Large Scale Integration (VLSI) architectures is being fundamentally reshaped by the intersecting demands of Neuromorphic computing, edge artificial intelligence (AI), and sustainable electronic systems. As traditional CMOS scaling nears its physical limitations, researchers are exploring bio-inspired Neuromorphic designs that mimic the brain's energy-efficient computing mechanisms using spiking neural networks (SNNs), as demonstrated by platforms like Intel’s Loihi and IBM’s True North (Davies et al., 2018; Merolla et al., 2014). In parallel, edge AI is driving the need for …
+https://doi.org/10.61877/ijmrp.v3i7.293
+
+Computing ‘Innovation Competition’
+Thibault Schrepel, Teodora Groza
+May 28, 2027 · 0 citations (Crossref) · Access unknown
+Abstract unavailable from the current sources.
+https://doi.org/10.4337/9781035311231.computing.innovation.competition
+
+Open your research desk: http://localhost:5100/?q=cloud+computing&field=all&sort=relevance
+
+Unsubscribe: http://localhost:5100/notifications/unsubscribe/preview

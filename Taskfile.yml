@@ -172,7 +172,7 @@ tasks:
         orbctl run --machine paper-backend --user root mkdir -p /opt/paper-aggregator
         orbctl run --machine paper-backend --user root mkdir -p /tmp/paper-aggregator
         orbctl run --machine paper-backend --user root cp \
-          "/mnt/mac{{.PROJECT_DIR}}/dist/research_paper_aggregator-0.1.0-py3-none-any.whl" \
+          "/mnt/mac{{.PROJECT_DIR}}/dist/research_paper_aggregator-0.2.0-py3-none-any.whl" \
           /mnt/linux/tmp/paper-aggregator/
         orbctl run --machine paper-backend --user root install \
           -m 0644 "/mnt/mac{{.PROJECT_DIR}}/deploy/paper-aggregator.service" \
@@ -189,7 +189,7 @@ tasks:
             python3 -m venv /opt/paper-aggregator/.venv
             /opt/paper-aggregator/.venv/bin/pip install --upgrade pip
             /opt/paper-aggregator/.venv/bin/pip install --upgrade \
-              "/tmp/paper-aggregator/research_paper_aggregator-0.1.0-py3-none-any.whl[production]"
+              "/tmp/paper-aggregator/research_paper_aggregator-0.2.0-py3-none-any.whl[production]"
             /opt/paper-aggregator/.venv/bin/pip show research-paper-aggregator
             rm -rf /opt/paper-aggregator/app /opt/paper-aggregator/__pycache__
             rm -f /opt/paper-aggregator/run.py /opt/paper-aggregator/requirements.txt

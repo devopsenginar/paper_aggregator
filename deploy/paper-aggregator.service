@@ -1,5 +1,5 @@
 [Unit]
-Description=Research Paper Aggregator Flask application
+Description=Research Paper Aggregator FastAPI service
 After=network-online.target
 Wants=network-online.target
 
@@ -9,10 +9,14 @@ User=paperapp
 Group=paperapp
 WorkingDirectory=/opt/paper-aggregator
 EnvironmentFile=/etc/paper-aggregator.env
-ExecStartPre=/opt/paper-aggregator/.venv/bin/paper-aggregator init-db
-ExecStart=/opt/paper-aggregator/.venv/bin/gunicorn --bind 0.0.0.0:5000 --workers 2 --access-logfile - --error-logfile - app:create_app()
+StateDirectory=paper-aggregator
+Environment=DATABASE_URL=sqlite:////var/lib/paper-aggregator/accounts.sqlite
+Environment=SEARCH_DB_PATH=/var/lib/paper-aggregator/search.sqlite
+ExecStart=/opt/paper-aggregator/.venv/bin/uvicorn app.asgi:create_api --factory --host 0.0.0.0 --port 5000 --workers 1 --no-access-log
 Restart=on-failure
 RestartSec=5
+NoNewPrivileges=true
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

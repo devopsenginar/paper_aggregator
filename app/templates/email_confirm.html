@@ -1,0 +1,10 @@
+{% extends "email_base.html" %}
+{% block content %}
+<tr><td style="padding:36px;border:1px solid #dde4d7;border-radius:18px;background:#fff;">
+  <p style="margin:0 0 18px;font-size:11px;font-weight:bold;letter-spacing:2px;color:#6d865f;">GOOD IDEAS, DELIVERED</p>
+  <h1 style="margin:0 0 20px;font-family:Georgia,serif;font-size:36px;font-weight:normal;line-height:1.2;">A little less searching.<br>A little more discovery.</h1>
+  <p style="margin:0 0 22px;color:#657160;font-size:15px;line-height:1.8;">You asked to follow <strong style="color:#315e47;">{{ name }}</strong>. Confirm your email to receive new papers matching this topic and its saved filters.</p>
+  <p style="margin:0 0 24px;"><a href="{{ link }}" style="display:inline-block;padding:15px 22px;background:#315e47;border-radius:9px;color:#fff;text-decoration:none;font-size:14px;font-weight:bold;">Confirm email updates →</a></p>
+  <p style="margin:0;padding-top:22px;border-top:1px solid #e7ebdf;color:#85907e;font-size:12px;line-height:1.8;">Only papers you haven't already received. Unsubscribe whenever you like.<br>If you didn't request this, simply ignore this email.</p>
+</td></tr>
+{% endblock %}

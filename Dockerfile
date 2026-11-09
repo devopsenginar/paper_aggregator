@@ -7,8 +7,8 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY app ./app
-RUN pip install --no-cache-dir ".[production]"
+RUN pip install --no-cache-dir "."
 
 EXPOSE 5000
 
-CMD ["sh", "-c", "paper-aggregator init-db && exec gunicorn --bind 0.0.0.0:5000 'app:create_app()'"]
+CMD ["uvicorn", "app.asgi:create_api", "--factory", "--host", "0.0.0.0", "--port", "5000", "--workers", "1", "--no-access-log"]

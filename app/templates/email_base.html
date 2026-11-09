@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fieldnotes</title></head>
+<body style="margin:0;padding:0;background:#f4f5ef;color:#243b30;font-family:Arial,Helvetica,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ preview }}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f5ef;"><tr><td align="center" style="padding:32px 16px;">
+    <table role="presentation" width="640" cellspacing="0" cellpadding="0" style="width:100%;max-width:640px;">
+      <tr><td style="padding:0 8px 26px;font-size:26px;font-weight:bold;letter-spacing:-1px;color:#315e47;">f.&nbsp; fieldnotes<span style="color:#d77c5a;">.</span></td></tr>
+      {% block content %}{% endblock %}
+      <tr><td style="padding:26px 12px;color:#6d786f;font-size:12px;line-height:1.8;">
+        Research, gathered thoughtfully.<br>You're receiving this because you requested research updates.
+        {% if unsubscribe %}<br><a href="{{ unsubscribe }}" style="color:#315e47;text-decoration:underline;">Unsubscribe from this topic</a>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>

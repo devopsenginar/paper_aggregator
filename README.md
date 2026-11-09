@@ -1,305 +1,259 @@
-# Research Paper Aggregator
+# Paper Aggregator
 
-A small Flask REST API that lets users select research-topic tags and fetches the latest papers live from arXiv. User and tag metadata is stored in PostgreSQL; paper records are never persisted. The provider registry keeps external paper sources replaceable without coupling the API routes to arXiv.
+Düşük kaynaklı tek **FastAPI** servisi: async arXiv + OpenAlex + Crossref araması,
+SQLite cache ve isteğe bağlı araştırma bildirimleri. Mevcut Flask hesap,
+profil, konu takibi ve HTML arayüzü aynı servis içinde korunur. LLM, embedding,
+GPU, Redis veya ayrı worker gerekmez. Değişiklik günlüğü: [WORK_LOG.md](WORK_LOG.md).
 
-## Architecture
+## Çalıştırma
+
+Python 3.11+:
+
+```sh
+python3.11 -m venv .venv
+. .venv/bin/activate
+pip install -e '.[dev]'
+cp .env.example .env
+# .env içinde SECRET_KEY değerini uzun rastgele bir değerle değiştir.
+python run.py
+```
+
+http://localhost:5000 · yeni API: `/docs` · hesap API'si: `/swagger-ui`.
+Veritabanları başlangıçta oluşturulur. Alternatif: `paper-aggregator run --port 5000`
+veya `uvicorn app.asgi:create_api --factory --workers 1 --port 5000 --no-access-log`.
+Docker: `.env` hazırlandıktan sonra `docker compose up --build -d`; arayüz
+http://localhost:5100, kalıcı SQLite dosyaları `paper_data` volume'ündedir.
+Mevcut PostgreSQL hesabını kullanmak için `pip install '.[production]'` ve eski
+`DATABASE_URL` kullanılabilir; mevcut hesap verisi otomatik olarak SQLite'a taşınmaz.
+
+## Arama
+
+Oturum açtıktan sonra kelime/alan, tarih aralığı, kategori, açık erişim ve minimum
+atıf filtreleriyle arayın. API de aynı oturum çerezini kullanır:
 
 ```text
- Browser
-   |
-   v
-+-------------------+       +------------------------+
-| Frontend VM       | ----> | Backend VM             |
-| Nginx public edge |       | Flask UI + REST API    |
-+-------------------+       +-----------+------------+
-                                        |          |
-                             +----------v--+   +---v----------------+
-                             | DB VM       |   | Provider registry |
-                             | PostgreSQL  |   | arXiv Atom API    |
-                             +-------------+   +------------------+
+GET  /api/search?q=federated%20learning&sort=relevance
+GET  /api/search/{session_id}?page=2&page_size=20
+POST /api/search/{session_id}/expand
+GET  /api/saved-searches
+POST /api/saved-searches
+DELETE /api/saved-searches/{id}
 ```
 
-The UI is currently rendered by Flask, so the separate frontend VM is an Nginx
-entrypoint that proxies browser traffic to the backend. This keeps the public
-web tier, application tier, and database tier on separate VMs without changing
-the existing same-origin cookie/session behavior.
+- İlk relevance havuzu **200 arXiv + 100 OpenAlex + 100 Crossref**; gösterim varsayılan **20**. S2, anahtarı varsa opsiyonel eklenir.
+  İlk sonuçtan sonra en fazla 0,5 saniyelik birleştirme penceresiyle yanıt döner, `loading=true` iken arayüz polling
+  yapar. Bu önizlemenin sırası ilk tarama bitene kadar güncellenir; sayfalama
+  daha sonra açılır. Diğer sağlayıcı başarısız olsa da eldeki sonuçlar gösterilir.
+- `expand` kaynak cursor'larını devam ettirir; 500–1.000+ adaya kademeli büyür.
+  Varsayılan toplam üst sınır 3.000; `MAX_CANDIDATES` ile en fazla 10.000.
+- DOI, sürümsüz arXiv ID ve uzun tam başlık + ilk yazar + aynı yıl üzerinden
+  tekilleştirme yapılır. Çelişen tanımlayıcılar başlık yoluyla birleştirilmez.
+  Metadata birleştirilir; bilinmeyen tarih/atıf/açık erişim `null` kalır.
+- RRF `sum(1/(60+rank))` kullanır. Kaynak skorları karşılaştırılmaz. Tek kaynakta
+  bulunmak kalite eksikliği sayılmaz; RRF'nin çok kaynakta görünenlere doğal
+  avantajı vardır. Kaynak/rank ve RRF skoru API'de görülebilir.
+- Görüntülenmiş sayfa öneki sabitlenir; geri kalan adaylar RRF ile yeniden
+  sıralanır. Yeni yüksek sıralı adaylar gösterilmiş önekin arkasına gelebilir.
+  Süresi dolan/yeni oturum küresel sıralamayı yeniden hesaplar.
+- `newest`: arXiv `submittedDate`, OpenAlex `publication_date:desc`, Crossref
+  `published`; `citations`: OpenAlex `cited_by_count:desc`, Crossref
+  `is-referenced-by-count`. S2 etkinse uygun bulk sort kullanılır. **S2 bulk API
+  sabit 1.000'e kadar kayıt döndürür**, bu iki modda başlangıç S2 havuzu 100'ü
+  aşabilir. Sadece küçük relevance havuzu yeniden sıralanmaz.
+- S2 relevance sayfası en fazla 100, toplam 1.000; arXiv sayfası en fazla 2.000,
+  erişim üst sınırı 30.000. Bulk token sayfalaması ayrı tutulur. Limitler
+  [resmî S2 şeması](https://api.semanticscholar.org/graph/v1/swagger.json) ve
+  [arXiv kılavuzuna](https://info.arxiv.org/help/api/user-manual.html) göre kontrol edildi.
+- Tam arXiv kategori filtresi birleşmiş metadata'da uygulanır; metadata'sı eksik
+  sonuçlar dışlanır. Sadece kategori seçilirse OpenAlex/Crossref atlanır. Kelime
+  + kategori aramasında diğer kaynaklar eşleşen arXiv kayıtlarını zenginleştirebilir.
+  `fields_of_study`, OpenAlex'in bilinen alanları ve S2 metadata'sı üzerinden
+  kesin eşleştirilir; bilinmeyen alanlar eşleşmiş sayılmaz. Title: arXiv/OpenAlex/
+  Crossref, author: arXiv/Crossref, abstract: arXiv. Desteklenmeyen kaynak UI'da belirtilir.
+- Tarih/OA/minimum atıf OpenAlex'e, tarih Crossref'e ve tarih/kategori arXiv'e gönderilir; desteklenmeyen
+  filtreler birleşme sonrası uygulanır. Eksik metadata, kesin filtreyi sağlıyor
+  sayılmaz. arXiv atıf sayısı sağlamaz; tüm arXiv korpusu üzerinde global atıf
+  sıralaması garanti edilmez. S2 relevance embedding similarity değildir.
+- Cache kullanıcı + normalize sorgu/filtre kombinasyonuna bağlıdır, 20 dakika
+  sonra yenilenir. SQLite WAL kullanılır; cache TTL ve aday sayıları ayarlanabilir.
+  Oturum kimliği başka kullanıcının verisine erişim vermez. Kaynak listesi değiştiğinde
+  yeni cache anahtarı kullanılır. Bir kaynak bozulursa kalan kaynaklar devam eder;
+  hata veren kaynağa en az 60 sn, 401/403'te 300 sn ara verilir. Tüm kaynaklar
+  hatalıysa aynı kullanıcı/sorgunun en fazla 24 saatlik kaydı açıkça eski veri
+  olarak gösterilir, genişletilmez ve e-posta bildirimi üretmez. Eski sonuç cache'i
+  en fazla 60 sn tutulur; veri yaşı UI/API'de görünür. Eski cache yoksa boş yanıt
+  ve kaynak hata durumları gösterilir.
+- Kartlar tüm kaynak bağlantılarını, açık erişim durumunu/bağlantısını ve atıf
+  kaynağını gösterir. Atıflar **toplanmaz**: OpenAlex, varsa S2, sonra Crossref
+  tercih edilir; her kaynağın sayısı `citation_counts` alanında ayrı saklanır.
+  Bu sayılar farklı korpuslara dayanır; küresel tek bir kesin atıf sayısı değildir.
+  Crossref'in eksik özeti ve bilinmeyen OA durumu tahminle doldurulmaz.
 
-## Scoring-point mapping
+## Yapılandırma
 
-| Scoring point | Implementation |
+Tüm değişkenler ve varsayılanları [.env.example](.env.example) içindedir.
+
+| Değişken | İşlev |
 |---|---|
-| REST API | Flask MethodView resources for registration, login, profiles, tags, and papers |
-| External REST service | `ArxivProvider` calls the arXiv Atom API and normalizes its response |
-| Cloud DB | Flask-SQLAlchemy supports local PostgreSQL and any PostgreSQL connection string, including Neon or Cloud SQL |
-| Docs | flask-smorest publishes OpenAPI 3.0.2, Swagger UI, and ReDoc |
-| Plugin design | Provider interface and registry permit additional providers without changing route logic |
+| `SECRET_KEY`, `SESSION_COOKIE_SECURE` | Mevcut hesap çerezleri; HTTPS'de secure=true |
+| `DATABASE_URL`, `SEARCH_DB_PATH` | Hesap DB'si ve SQLite arama/bildirim DB'si |
+| `SEARCH_CACHE_TTL` | Sorgu/metadata TTL, saniye (1200) |
+| `MAX_CACHE_SESSIONS` | Diskte tutulan sorgu snapshot sayısı üst sınırı (200) |
+| `SEARCH_PROVIDERS` | Varsayılan `arxiv,openalex,crossref`; S2 key varsa otomatik eklenir |
+| `ARXIV_CANDIDATES`, `OPENALEX_CANDIDATES`, `CROSSREF_CANDIDATES`, `S2_CANDIDATES`, `MAX_CANDIDATES` | İlk relevance ve azami havuz |
+| `OPENALEX_API_KEY` / `OPEN_ALEX_API_KEY` | OpenAlex key; Bearer header ile gönderilir, URL'ye eklenmez |
+| `OPENALEX_INTERVAL`, `CROSSREF_INTERVAL` | Muhafazakâr pacing: 1 sn / 0,5 sn, tek bağlantı |
+| `OPENALEX_DAILY_REQUEST_LIMIT` | SQLite'ta kalıcı günlük en fazla 500 HTTP denemesi; retry dahil |
+| `CROSSREF_MAILTO` | İsteğe bağlı gerçek iletişim e-postası; polite pool |
+| `SEARCH_CONCURRENCY` | Aynı anda arama sayısı (2), bekleyen işler en fazla 8 |
+| `ARXIV_INTERVAL` | En az 3 saniye; tek süreçte tüm aramalar için ortak kilit |
+| `SEMANTIC_SCHOLAR_API_KEY`, `S2_RPS` | Anahtarın size verilen gerçek kotası; varsayılan 1 RPS |
+| `PROVIDER_USER_AGENT` | Sağlayıcıların ulaşabileceği uygulama/iletişim bilgisi |
+| `COMMERCIAL_MODE`, `S2_COMMERCIAL_LICENSE_CONFIRMED` | Ticari modda lisans onayı olmadan S2 kapanır |
+| `NOTIFICATIONS_ENABLED`, `RESEND_API_KEY`, `RESEND_FROM` | Bildirim gönderimi; varsayılan kapalı |
+| `PUBLIC_BASE_URL`, `SCHEDULER_SECRET` | HTTPS bildirim bağlantıları ve dahili endpoint anahtarı |
+| `NOTIFICATION_INTERVAL` | Kontrol aralığı, varsayılan 86400 saniye |
+| `RESEND_DAILY_BUDGET`, `RESEND_MONTHLY_BUDGET` | En fazla 90/gün, 2700/ay yerel bütçe |
+| `PORT`, `APP_PORT` | Geliştirme ve Docker portları |
 
-## Run the full app with Docker Compose
+HTTP timeout 12 saniye; sağlayıcı işlemi en fazla 35 saniye, en fazla 3 HTTP
+denemesi; 429/5xx ve bağlantı hatalarında exponential backoff/jitter,
+`Retry-After` cooldown uygulanır. Bir kaynak diğerini engellemez. S2 başlangıç
+anahtar kotası genellikle 1 RPS; paylaşılan anahtarsız kota garanti değildir.
+Gerçek tahsis edilen kotayı [S2 hesabından](https://www.semanticscholar.org/product/api)
+kontrol edin. [API lisansı](https://api.semanticscholar.org/license/) ticari kullanım
+için genişletilmiş izin gerektirir; bir API key tek başına ticari lisans değildir.
 
-Prerequisites: Python 3.11+ and Docker Compose (Docker Desktop or OrbStack).
+OpenAlex `/works` sayfası en fazla 100 kayıt; doğrulanmış key ile cursor
+kullanılır. Key yoksa yalnız ilk sayfa kullanılır. Güncel normal arama maliyeti
+1000 çağrı başına $1; ücretsiz hesabın $1/gün bütçesine karşı yerel varsayılan
+500 deneme/gün (yaklaşık $0,50) tutulur. Rerank, semantik arama, içerik indirme,
+ücretli plan veya otomatik bakiye yükleme eklenmez. Diğer uygulamalar aynı
+hesabı kullanıyorsa kullanım panelini ayrıca izleyin. [Auth](https://help.openalex.org/api/authentication/),
+[fiyatlar](https://help.openalex.org/access/example-costs/).
+Crossref kayıt gerektirmez; kamu erişiminde limit 5 RPS/1 eşzamanlı istek,
+polite erişimde 10 RPS/3; uygulama daha yavaş 2 RPS/1 kullanır.
+[Koşullar](https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication).
+Crossref cursor relevance/atıfta, tarih sıralamasında API kısıtı nedeniyle
+10.000 kayda kadar offset kullanır. Tam metin/özet kullanımında yayıncı lisansları
+geçerlidir; metadata erişimi bütün makaleyi yeniden yayımlama izni değildir.
 
-The `web` service runs the Flask backend and serves the frontend from the same origin. On startup it waits for PostgreSQL, creates the tables, and seeds the built-in tags. The database and app run together through Compose.
+## İsteğe bağlı e-posta
 
-1. Create and configure the environment file:
+Arama adı/filtreleri arayüzden kaydedilir. Alttaki **Follow this topic**
+düğmesi e-posta adresini ve mevcut arama filtrelerini kaydeder; abonelik hemen
+aktifleşir, ilk eşleşen araştırma özeti doğrudan gönderilir. E-postadan onay
+istenmez. Arama boşsa konu adı arama terimi olarak kullanılabilir. Adres doğrulanır,
+profil e-postası değiştirilmez. Aynı kullanıcı/adres/sorgu tekrar takip edildiğinde
+aynı abonelik kullanılır;60 sn içinde tekrar digest gönderilmez. Önce gönderilmiş
+makaleler tekrar edilmez; sonuç yoksa veya gönderim başarısızsa arayüz gerçek
+durumu gösterir. E-posta limiti ve abonelikten çıkma korunur.
+Profil adresini takip eden abonelikler adres değişiminde kapanır; farklı bir
+abonelik adresi profil adresinden bağımsızdır. Raftan e-posta duraklatılıp
+**Resume email** ile yeniden açılabilir. Kullanıcı başına en fazla20 kayıt;
+periyodik çağrı en fazla20 aboneliği ele alır.
 
-   ```sh
-   cp .env.example .env
-   ```
+Önce Resend'de sahip olduğunuz domain/subdomain'i doğrulayın; panelin verdiği
+SPF/DKIM DNS kayıtlarını ekleyin. [Domain belgeleri](https://resend.com/docs/dashboard/domains/introduction).
+`NOTIFICATIONS_ENABLED=true`, key/from/base URL/secret yapılandırılmalıdır.
+Google Cloud Scheduler mevcut HTTPS servisini şu şekilde çağırabilir:
 
-2. Build and start the frontend, API, and PostgreSQL:
-
-   ```sh
-   docker compose up --build -d
-   ```
-
-3. Open the frontend at [http://localhost:5100/](http://localhost:5100/), Swagger UI at [http://localhost:5100/swagger-ui](http://localhost:5100/swagger-ui), or ReDoc at [http://localhost:5100/redoc](http://localhost:5100/redoc). Port 5100 is used by default because macOS may reserve port 5000. To change it, set `APP_PORT`, for example `APP_PORT=5102 docker compose up --build -d`.
-
-4. Follow startup and check service health:
-
-   ```sh
-   docker compose ps
-   docker compose logs -f web
-   ```
-
-5. Stop the services with `docker compose down`. The named PostgreSQL volume remains so your users and tags persist.
-
-Compose uses its internal `db` hostname for the app database connection; the host `.env` `DATABASE_URL` is not used by the containerized app. To connect the app to a cloud Postgres instead, update `DATABASE_URL` under the `web` service in `docker-compose.yml` and remove or disable the local `db` service dependency.
-
-For development without Docker, create a Python virtual environment, install `requirements.txt`, run `flask --app run.py init-db`, then run `python run.py`. Set `DATABASE_URL` to a reachable PostgreSQL connection string first. The test suite can be run with `.venv/bin/python -m pytest`.
-
-## Install as a Python package
-
-The project can be installed from a source checkout or built as a wheel. Python
-3.11+ and a reachable PostgreSQL database are required. The package includes
-the Flask templates and static assets; it does not bundle PostgreSQL.
-
-Install the package and its production WSGI server into a virtual environment:
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install '.[production]'
+```text
+POST https://YOUR_HOST/internal/notifications
+Authorization: Bearer YOUR_SCHEDULER_SECRET
 ```
 
-Configure `DATABASE_URL` and a strong `SECRET_KEY` in the environment or a
-local `.env`, initialize the database, and start the app:
+Bu işlem altyapı oluşturmaz. İsterseniz mevcut VM cron'u da aynı endpoint'i
+çağırabilir. TLS zorunludur. Yerel doğrulama:
 
 ```sh
-paper-aggregator init-db
-gunicorn --bind 0.0.0.0:5000 --workers 2 'app:create_app()'
+curl -X POST http://localhost:5000/internal/notifications \
+  -H "Authorization: Bearer $SCHEDULER_SECRET"
 ```
 
-For local development, install the test extra and start the Flask development
-server:
+Aynı kullanıcı/makale tanımlayıcıları SQLite'ta kaydedilir; tekrar bildirim
+engellenir. Ayrılmış e-postalar da bütçeye sayılır. Resend idempotency key ile
+aynı gönderim yeniden denenebilir; 23 saati aşmış belirsiz gönderimler otomatik
+tekrar edilmez, inceleme gerekir ([24 saatlik sağlayıcı penceresi](https://resend.com/docs/dashboard/emails/idempotency-keys)).
+Ücretsiz kota 100/gün ve 3.000/ay; alınan e-postalar ve diğer uygulamalar da
+kotayı kullanır. Yerel 90/2700 bütçesi hesabın tamamını göremez; Resend kullanımını
+izleyin ([güncel sınırlar](https://resend.com/docs/knowledge-base/account-quotas-and-limits)).
+
+## Tek VM dağıtımı ve maliyet
+
+Kalıcı diski olan küçük Compute Engine VM + tek Uvicorn worker bu MVP'nin
+tercihidir. `deploy/paper-aggregator.service` örneği `/var/lib/paper-aggregator`
+içinde iki DB tutar. Kurulum: `/opt/paper-aggregator` altında venv/paket kurun,
+`paperapp` servis kullanıcısını oluşturun, `.env` değerlerini izinleri sınırlı
+`/etc/paper-aggregator.env` dosyasına yazın; unit'i systemd'ye yükleyin ve
+`systemctl enable --now paper-aggregator` çalıştırın. HTTPS reverse proxy ekleyin.
+Aynı API key'i kullanan **tek süreç/tek replica** çalıştırın; süreçler arası kota
+koordinasyonu bu sürümde yoktur. SQLite online backup ile düzenli yedek alın.
+
+Compute ücretsiz katmanı uygun ABD bölgelerinde (`us-west1`, `us-central1`,
+`us-east1`) aylık e2-micro kullanımını, 30 GB standart kalıcı diski ve sınırlı
+çıkış trafiğini kapsar; [uygunluk/kota](https://docs.cloud.google.com/free/docs/free-cloud-features).
+Türkiye/Avrupa bölgeleri, IPv4, disk türü, trafik, NAT ve yedekler ek maliyet
+oluşturabilir; [ağ fiyatları](https://cloud.google.com/vpc/network-pricing).
+Scheduler billing hesabı başına ilk 3 iş ücretsiz, sonrası iş başına yaklaşık
+$0.10/ay ([fiyatlar](https://cloud.google.com/scheduler/pricing)). Sabit sıfır
+maliyet sözü verilmez; hiçbir kaynak bu çalışma sırasında oluşturulmadı.
+
+Cloud Run dosya sistemi geçici ve RAM tüketir; bu SQLite dosyalarını kalıcı
+veri olarak orada tutmayın ([runtime sözleşmesi](https://docs.cloud.google.com/run/docs/container-contract)).
+Kalıcı paylaşımlı veritabanı ve süreçler arası rate limiting gerektiğinde ayrıca
+mimari değişiklik gerekir. Eski `terraform/` ve üç VM `Taskfile.yml` eğitim
+örnekleri korunur; önerilen düşük kaynak kurulumu değildir. Terraform apply
+çalıştırılmadı; eski Terraform backend'i Flask çalıştırır, yeni arama için bu
+ASGI unit/Compose kullanılmalıdır.
+
+## Test ve ölçüm
 
 ```sh
-python -m pip install '.[dev]'
-paper-aggregator run --host 0.0.0.0 --port 5000
+python -m pytest -q
+node --check app/static/app.js
+python -m tools.evaluate collect evaluation/runs/my-run
+# judgments.csv içindeki 0/1/2 ilgililik puanlarını bağımsız olarak doldurun.
+python -m tools.evaluate score evaluation/runs/my-run
 ```
 
-To build a distributable wheel from the project root:
+[20 sorgulu değerlendirme yöntemi](evaluation/README.md): S2 tek başına vs RRF,
+Precision@10/nDCG@10; p50/p95 ilk/tam/warm latency, cache hit, HTTP başarı oranı,
+CPU ve peak RSS. `GET /internal/metrics` scheduler Bearer secret gerektirir;
+son 1.000 arama/sayfa yanıtının p50/p95'i ve süreç sayaçlarıdır, yeniden başlatmada
+sıfırlanır. Önerilen komutlar erişim loglarını kapatır; reverse proxy loglarında
+da sorgu ve onay/iptal token'larını kaydetmeyin. API anahtarı loglanmaz. VM yük testi yerine geçmez.
+Canlı sonuçlar ve kalan sınırlılıklar [günlükte](WORK_LOG.md) açıkça belirtilir.
 
-```sh
-python -m pip install build
-python -m build
-python -m pip install dist/research_paper_aggregator-0.1.0-py3-none-any.whl
-```
+## Modüller
 
-The installed `paper-aggregator` command exposes Flask CLI commands, including
-`init-db`. For a public release, publish the reviewed wheel to a package index;
-deployment still needs a PostgreSQL connection, environment configuration,
-and a production WSGI server.
+`app/asgi.py` FastAPI + eski hesap köprüsü; `app/search/providers.py` transport/arXiv/S2, `catalogs.py` OpenAlex/Crossref
+adapter; `types.py` model; `ranking.py` normalizasyon/tekilleştirme/RRF;
+`service.py` orkestrasyon; `store.py` SQLite; `app/notifications.py` bildirimler.
+`app/routes`, modeller ve şablonlar mevcut hesap/profil akışını korur.
 
-## Browser frontend
+HTML e-postalar `app/email_content.py` ve `app/templates/email_*.html` üzerinden
+oluşur; makale kartlarının metadata'sı ve gerçek abstract özetini içerir. Düz metin
+alternatifi de gönderilir. Yerel örnek: `artifacts/email-preview.html`. Önizleme
+örnekleri mail göndermez. Abonelik adresi ve kullanıcı sahipliği API'de doğrulanır.
 
-The Flask app serves a lightweight, responsive frontend at `/`. Registration collects a valid, unique email address along with username and password. After signing in, use the profile link in the header or visit `/profile` to update the email address, change the password, and add or remove followed topics. Paper search stays on the home page and automatically fetches and combines results from all followed topics, so topics are selected only in the profile.
+## Ekip ile aynı SQLite başlangıcı
 
-The research workspace is rendered only after registration or login. Registration and login issue a signed, HTTP-only session cookie; protected API routes require that cookie, and user profile/tag routes enforce ownership against the logged-in user. Logging out clears the session. For deployment, set `SECRET_KEY` to a long, random value in `.env`; enable `SESSION_COOKIE_SECURE=true` when serving the application over HTTPS.
+Private repository'de `instance/accounts.sqlite` ve `instance/search.sqlite`
+tutarlı başlangıç kopyaları paylaşılır. Bunlar mevcut kullanıcı hesaplarını,
+kayıtlı aramaları, abonelikleri, mail geçmişini ve sorgu cache'ini içerir.
+Gerçek `.env` dosyası ve API anahtarları Git'te bulunmaz; ekip bunları ayrı bir
+özel kanaldan alıp kendi yerel `.env` dosyasına ekler.
 
-Visit `/profile` to manage the account and followed topics. The profile page shows the account ID and membership date, provides password changes that verify the current password, and lets the user add or remove topic tags.
+Dalı ilk kez klonlayan/checkout yapan geliştirici yerel Python kurulumu ile aynı
+başlangıç verisini kullanır. Docker'ın mevcut named volume'ü ayrı veridir;
+gerekirse bu iki dosyanın yedeğini boş volume'e ayrıca taşıyın. SQLite WAL/SHM
+ve journal dosyaları paylaşılmaz; snapshot SQLite backup API ile oluşturulur.
 
-## API examples
-
-The examples assume Docker Compose is running on its default port, `http://localhost:5100`. For the non-Docker development server, replace port 5100 with 5000.
-
-### Health
-
-```sh
-curl http://localhost:5100/api/health
-```
-
-### Register and read a user
-
-```sh
-curl -X POST http://localhost:5100/api/users \
-  -H 'Content-Type: application/json' \
-  -c cookies.txt \
-  -d '{"username":"demo","email":"demo@example.com","password":"secure-password"}'
-
-curl -b cookies.txt http://localhost:5100/api/users/1
-```
-
-### Login
-
-```sh
-curl -X POST http://localhost:5100/api/login \
-  -H 'Content-Type: application/json' \
-  -c cookies.txt \
-  -d '{"username":"demo","password":"secure-password"}'
-```
-
-Login verifies the password hash, returns the user ID, and sets a signed session cookie. Registration also starts a session automatically. The browser sends the cookie with same-origin API requests. Use `POST /api/logout` to end the session.
-
-Change a password while logged in:
-
-```sh
-curl -X PUT http://localhost:5100/api/users/1 \
-  -H 'Content-Type: application/json' \
-  -b cookies.txt \
-  -d '{"current_password":"secure-password","new_password":"new-secure-password"}'
-```
-
-Update the current user's email while logged in:
-
-```sh
-curl -X PATCH http://localhost:5100/api/users/1 \
-  -H 'Content-Type: application/json' \
-  -b cookies.txt \
-  -d '{"email":"new-address@example.com"}'
-```
-
-The database initialization command adds the nullable email column and unique index to an existing `users` table. Existing accounts remain intact and can add their email from `/profile`.
-
-### List and create tags
-
-```sh
-curl -b cookies.txt http://localhost:5100/api/tags
-
-curl -X POST http://localhost:5100/api/tags \
-  -H 'Content-Type: application/json' \
-  -b cookies.txt \
-  -d '{"name":"math.ST","description":"Statistics Theory"}'
-```
-
-### Attach, list, and detach a user's tags
-
-```sh
-curl -X POST http://localhost:5100/api/users/1/tags \
-  -H 'Content-Type: application/json' \
-  -b cookies.txt \
-  -d '{"tag":"cs.AI"}'
-
-curl -b cookies.txt http://localhost:5100/api/users/1/tags
-
-curl -X DELETE -b cookies.txt http://localhost:5100/api/users/1/tags/cs.AI
-```
-
-These endpoints scope tag operations by user ID. In a real deployment, user ownership would additionally be enforced using an authenticated token.
-
-### Fetch papers
-
-```sh
-curl -b cookies.txt 'http://localhost:5100/api/papers?tag=cs.AI&limit=10'
-```
-
-`limit` defaults to 10 and must be between 1 and 50. The requested tag must already exist in the tags table. Paper results are fetched live and are not saved to the database.
-
-## HTTPS-ready development server
-
-To run the local server with a self-signed certificate, create key and certificate files:
-
-```sh
-openssl req -x509 -newkey rsa:4096 -nodes -keyout key.pem -out cert.pem -days 365
-```
-
-Set `FLASK_SSL_CERT=cert.pem` and `FLASK_SSL_KEY=key.pem` in `.env`, then run `python run.py`. HTTPS support here is for the demo; deploy production TLS behind a trusted reverse proxy or managed load balancer.
-
-## Three-VM deployment with Task
-
-The root `Taskfile.yml` offers two separate deployment targets. OrbStack is
-managed with its `orbctl` CLI and GCP is managed with Terraform. OrbStack
-machines are not Terraform resources, so these workflows do not share or mix
-Terraform state.
-
-### OrbStack
-
-Install Task and OrbStack, then export demo-only credentials in your shell:
-
-```sh
-export DB_PASSWORD="$(openssl rand -hex 24)"
-export SECRET_KEY="$(openssl rand -hex 32)"
-task orb:up
-```
-
-`orb:up` creates/reuses `paper-db`, `paper-backend`, and `paper-frontend`
-Ubuntu 24.04 VMs, then installs PostgreSQL, the Flask application, and Nginx
-directly on their respective VMs. The backend runs as a `systemd` service.
-Taskfile builds a wheel from the current checkout and installs it with pip on
-the backend VM, so no container runtime or public Git repository is required
-for OrbStack. Open
-`http://paper-frontend.orb.local/`. The public web entrypoint is routed to the
-backend at `paper-backend.orb.local`; PostgreSQL is at
-`paper-db.orb.local`.
-
-```sh
-task orb:status
-task orb:deploy  # sync source and reinstall/restart services on existing VMs
-CONFIRM_DESTROY=yes task orb:down
-```
-
-The down task deletes only those three named VMs, including their local VM
-data. PostgreSQL data is stored in the database VM's native PostgreSQL data
-directory; it does not provision any GCP resources.
-
-### GCP with Terraform
-
-The Terraform configuration creates three Debian 12 Compute Engine VMs in the
-default VPC. Only the Nginx frontend has a public IP; Cloud NAT gives the
-private backend and database VMs outbound access for package downloads.
-Firewall rules allow public HTTP to the frontend, frontend-to-backend traffic
-on port 5000, and backend-to-PostgreSQL traffic on port 5432. Cloud NAT may
-incur charges, so review current GCP pricing. Set credentials and a publicly
-cloneable HTTPS repository URL before planning:
-
-```sh
-task gcp:init
-task gcp:validate
-export TF_VAR_project_id=YOUR_GCP_PROJECT
-export TF_VAR_repo_url=https://your-host/your-user/paper-aggregator.git
-export TF_VAR_db_password="$(openssl rand -hex 24)"
-export TF_VAR_secret_key="$(openssl rand -hex 32)"
-task gcp:plan
-task gcp:apply
-terraform -chdir=terraform output
-task gcp:destroy
-```
-
-`terraform plan` is a preview and does not create resources. `gcp:apply` incurs
-cloud charges; check current GCP pricing and free-tier eligibility first.
-Credentials are passed as sensitive Terraform variables, but startup metadata
-and Terraform state can contain deployment secrets. Protect the local state
-and use Secret Manager plus remote state with access controls for real
-deployments. The startup scripts install PostgreSQL, Python/Flask, and Nginx
-directly on their VMs and register the backend with systemd. The startup
-scripts are demo infrastructure, not a production hardening baseline. The
-repo must be publicly cloneable over HTTPS unless repository authentication
-is added.
-
-The header in `terraform/main.tf` includes the requested local guidance:
-validate/plan before deployment, use an eligible GCP e2-micro or a compatible
-Vera-GCP emulator, and destroy the demo resources immediately afterward.
-
-## How to add a new provider in 3 steps
-
-1. Create a module such as `app/providers/semantic_scholar.py` with a class that implements `PaperProvider.fetch_latest(tag, limit)` and returns the unified paper fields.
-2. Register one instance in `app/providers/__init__.py`, alongside `register(ArxivProvider())`.
-3. Select it with `PAPER_PROVIDER=semantic_scholar` and add a focused provider test; the API route does not need to change.
-
-## Video demo outline
-
-1. Register a user with `POST /api/users`.
-2. Log in using `POST /api/login`.
-3. List the seeded categories with `GET /api/tags`.
-4. Attach `cs.AI` to the new user with `POST /api/users/<id>/tags`.
-5. Fetch papers through Swagger UI at `/api/papers`, using `tag=cs.AI` and a small limit.
-6. Show `terraform plan` output from the `terraform/` directory without applying it.
+**Git canlı veritabanı eşitlemesi yapmaz.** Her geliştiricinin sonradan yaptığı
+kayıtlar kendi dosyasında kalır. DB binary merge çatışmalarında dosyaları
+birleştirmeyin; yedek alıp hangi snapshot'ın kullanılacağını seçin. Canlı ortak
+veri gerektiğinde tek paylaşılan backend/veritabanı kullanılmalıdır. Bu snapshot
+kişisel hesap/abonelik bilgisi içerdiği için repository'yi public yapmadan önce
+DB'leri ve Git geçmişini ayrıca temizleyin. Bildirim ayarı örnekte varsayılan
+kapalıdır; ortak alıcılara test sırasında istemeden mail göndermeyin.

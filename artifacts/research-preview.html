@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f2">
+    <title>Fieldnotes — Research Paper Aggregator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>:root {
+  color-scheme: light;
+  --paper: #f6f7f2;
+  --white: #fff;
+  --ink: #1d2925;
+  --muted: #78827b;
+  --line: #e6e9e1;
+  --green: #376b52;
+  --green-dark: #28523e;
+  --green-pale: #e9f0e9;
+  --lime: #d6e5a5;
+  --coral: #e78d70;
+  --shadow: 0 15px 45px rgb(34 51 41 / 5%);
+  font-family: "DM Sans", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 87% 14%, rgb(227 235 214 / 46%), transparent 29rem),
+    var(--paper);
+  color: var(--ink);
+}
+
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+.page-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+.topbar { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgb(29 41 37 / 8%); }
+.brand { display: inline-flex; align-items: center; gap: 9px; font: 800 20px "Manrope", sans-serif; letter-spacing: -1px; }
+.brand-mark { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 10px 10px 10px 3px; background: var(--green); color: white; font: 800 19px "Manrope", sans-serif; letter-spacing: -2px; }
+.brand-period, .heading-period { color: var(--coral); }
+.topbar-right { display: flex; align-items: center; gap: 27px; font-size: 12px; }
+.docs-link { color: #536159; font-weight: 600; }
+.docs-link span, .footer a span { color: var(--green); }
+.header-account { display: inline-flex; align-items: center; gap: 8px; padding-left: 17px; border-left: 1px solid var(--line); color: #435248; font-size: 11px; font-weight: 600; }
+.header-avatar { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: #e3eddf; color: var(--green-dark); font: 700 11px "Manrope", sans-serif; }
+.profile-link-text { margin-left: 4px; color: var(--green); font-size: 10px; font-weight: 700; }
+.service-indicator { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border: 1px solid #e1e9de; border-radius: 99px; background: rgb(255 255 255 / 54%); color: #69786d; font-size: 11px; }
+.indicator-dot { width: 7px; height: 7px; border-radius: 50%; background: #79a879; box-shadow: 0 0 0 3px #79a87922; }
+
+.hero { position: relative; display: flex; min-height: 285px; align-items: center; justify-content: space-between; overflow: hidden; }
+.hero-copy { position: relative; z-index: 1; padding: 30px 0 37px; }
+.eyebrow, .section-kicker { margin: 0 0 12px; color: var(--green); font-size: 9px; font-weight: 700; letter-spacing: 1.65px; }
+.eyebrow { display: flex; align-items: center; gap: 9px; }
+.eyebrow-line { width: 22px; height: 1px; background: var(--coral); }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 12px; font: 700 clamp(42px, 5vw, 61px)/1.08 "Manrope", sans-serif; letter-spacing: -3.4px; }
+h1 span { color: var(--green); }
+.hero-description { max-width: 420px; margin-bottom: 0; color: #69756e; font-size: 14px; line-height: 1.7; }
+.hero-art { position: absolute; top: 8px; right: 51px; width: 300px; height: 270px; }
+.orbit { position: absolute; top: 50%; left: 50%; border: 1px solid #cbd9c5; border-radius: 50%; transform: translate(-50%, -50%) rotate(-24deg); }
+.orbit-one { width: 250px; height: 127px; }
+.orbit-two { width: 245px; height: 127px; transform: translate(-50%, -50%) rotate(42deg); border-color: #d3ddc8; }
+.orbit-three { width: 183px; height: 183px; border-style: dashed; opacity: .7; }
+.art-center { position: absolute; top: 50%; left: 50%; display: grid; width: 77px; height: 77px; place-items: center; border-radius: 50%; background: #e5eddc; color: var(--green); font-size: 42px; transform: translate(-50%, -50%); }
+.art-center::after { position: absolute; width: 56px; height: 56px; border: 1px solid #c7d7bd; border-radius: 50%; content: ""; }
+.art-label { position: absolute; z-index: 1; padding: 6px 10px; border: 1px solid #e6e9df; border-radius: 99px; background: #fbfcf8; color: #68736b; font-size: 10px; box-shadow: 0 4px 12px #253c2b0d; }
+.label-one { top: 43px; left: 84px; }
+.label-two { right: 3px; bottom: 69px; }
+.label-three { bottom: 43px; left: 52px; }
+.dashboard-intro { display: flex; min-height: 194px; align-items: center; justify-content: space-between; padding: 25px 20px 30px; border-bottom: 1px solid rgb(29 41 37 / 7%); }
+.dashboard-intro .eyebrow { margin-bottom: 11px; }
+.dashboard-intro h1 { margin-bottom: 8px; font-size: 39px; letter-spacing: -2px; }
+.dashboard-intro h1 span { color: var(--coral); }
+.dashboard-intro .hero-description { font-size: 12px; }
+.intro-note { display: flex; align-items: center; gap: 10px; margin-right: 35px; color: #81907f; font: 600 11px/1.5 "Manrope", sans-serif; }
+.intro-note-mark { display: grid; width: 45px; height: 45px; place-items: center; border: 1px solid #dfe7d9; border-radius: 14px; background: #edf2e8; color: var(--green); font-size: 24px; }
+
+.notice { margin: 0 0 16px; padding: 12px 15px; border: 1px solid #d6e3d3; border-radius: 10px; background: #edf5eb; color: #355a40; font-size: 13px; }
+.notice.error { border-color: #f0d2c8; background: #fff2ed; color: #9c4c35; }
+[hidden] { display: none !important; }
+.auth-gate { display: grid; grid-template-columns: minmax(0, 1fr) 370px; align-items: center; gap: 80px; min-height: 340px; padding: 18px 7% 72px; }
+.auth-intro h2 { margin: 0 0 13px; font: 700 clamp(28px, 3.5vw, 40px)/1.2 "Manrope", sans-serif; letter-spacing: -1.7px; }
+.auth-intro > p:not(.section-kicker) { max-width: 390px; margin-bottom: 20px; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.auth-benefits { display: grid; gap: 9px; color: #59685d; font-size: 10px; }
+.auth-benefits span span { margin-right: 7px; color: var(--green); font-weight: 700; }
+.auth-card { padding: 24px; border: 1px solid #e8ebe4; border-radius: 15px; background: rgb(255 255 255 / 90%); box-shadow: var(--shadow); }
+.auth-card h2 { font-size: 22px; }
+.auth-card .panel-intro { margin-bottom: 17px; }
+.workspace-grid { display: grid; grid-template-columns: minmax(245px, 285px) minmax(0, 1fr); align-items: start; gap: 25px; padding: 23px 0 55px; }
+.workspace-grid--papers { grid-template-columns: minmax(0, 1fr); }
+.sidebar { display: grid; gap: 16px; }
+.panel { min-width: 0; border: 1px solid #e5e9e1; border-radius: 15px; background: rgb(255 255 255 / 94%); box-shadow: var(--shadow); }
+.account-panel, .topics-panel { padding: 22px; }
+.topics-panel { position: sticky; top: 18px; }
+.section-heading, .papers-heading { display: flex; align-items: flex-start; justify-content: space-between; }
+.section-kicker { margin-bottom: 7px; font-size: 8px; letter-spacing: 1.45px; }
+h2 { margin-bottom: 0; font: 700 20px "Manrope", sans-serif; letter-spacing: -.7px; }
+.step-badge { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: #f0f3eb; color: #7c897b; font-size: 9px; font-weight: 700; }
+.panel-intro { margin: 10px 0 17px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+.stack-form { display: grid; }
+.stack-form label, .search-bar label { margin-bottom: 6px; color: #48554c; font-size: 10px; font-weight: 700; }
+.stack-form input, .inline-form select, .search-bar select { min-width: 0; height: 39px; border: 1px solid #e4e8e1; border-radius: 7px; outline: 0; background-color: #fbfcfa; color: var(--ink); font-size: 11px; }
+.stack-form input { width: 100%; margin-bottom: 11px; padding: 0 11px; }
+.stack-form input::placeholder { color: #a1a9a0; }
+.stack-form input:focus, .inline-form select:focus, .search-bar select:focus { border-color: #91b196; box-shadow: 0 0 0 3px #91b19620; }
+.button-row { display: flex; align-items: center; gap: 8px; }
+.button { display: inline-flex; min-height: 38px; align-items: center; justify-content: center; gap: 8px; padding: 0 13px; border: 0; border-radius: 7px; font-size: 10px; font-weight: 700; transition: background .18s ease, transform .18s ease; }
+.button:hover { transform: translateY(-1px); }
+.button-primary { background: var(--green); color: white; }
+.button-primary:hover { background: var(--green-dark); }
+.button-quiet { background: #f1f3ee; color: #536157; }
+.button-quiet:hover { background: #e8ece5; }
+.button-dark { min-width: 61px; background: #263d32; color: white; }
+.button-dark:hover { background: #172a21; }
+.account-actions .button-primary { flex: 1; }
+.small-note { margin: 14px 0 0; color: #9aa39a; font-size: 9px; line-height: 1.55; }
+.account-status { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 9px; background: #f2f6ef; }
+.avatar { display: grid; width: 33px; height: 33px; place-items: center; border-radius: 50%; background: #dce9d9; color: var(--green-dark); font: 700 13px "Manrope", sans-serif; }
+.account-status-copy { display: grid; flex: 1; gap: 3px; }
+.account-status-copy strong { font-size: 11px; }
+.account-status-copy span { color: var(--muted); font-size: 9px; }
+.icon-button { width: 29px; height: 29px; border: 1px solid #dce5d8; border-radius: 7px; background: white; color: var(--green); }
+.inline-form { display: flex; gap: 7px; }
+.inline-form select { flex: 1; padding: 0 10px; }
+.topic-list { display: grid; gap: 7px; margin-top: 13px; }
+.topic-chip { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid #edf0ea; border-radius: 7px; background: #fcfdfa; color: #405248; font-size: 10px; }
+.topic-chip button { border: 0; background: transparent; color: #a3aaa1; font-size: 15px; }
+.topic-chip button:hover { color: #bd614a; }
+.empty-inline { margin: 0; padding: 11px 3px 4px; color: #9aa39a; font-size: 10px; }
+
+.profile-heading { padding: 42px 12px 25px; }
+.profile-heading h1 { margin-bottom: 8px; font-size: 38px; letter-spacing: -2px; }
+.profile-heading h1 span { color: var(--coral); }
+.profile-heading .hero-description { max-width: 520px; font-size: 12px; }
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 390px); align-items: start; gap: 20px; padding: 0 0 55px; }
+.profile-main { display: grid; gap: 18px; }
+.profile-card { padding: 24px; }
+.profile-card-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.profile-card-heading .section-kicker { margin-bottom: 5px; }
+.profile-card-heading h2 { font-size: 18px; }
+.profile-card-icon { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; border: 1px solid #e1e9dd; border-radius: 12px; background: #f0f4ec; color: var(--green); font-size: 18px; }
+.profile-details { border-top: 1px solid #edf0ea; }
+.profile-detail-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 2px; border-bottom: 1px solid #edf0ea; font-size: 11px; }
+.profile-detail-row:last-child { border-bottom: 0; }
+.email-form { display: grid; gap: 7px; padding: 14px 2px; border-bottom: 1px solid #edf0ea; }
+.email-form > label { color: #839087; font-size: 11px; }
+.email-edit-row { display: flex; align-items: center; gap: 9px; }
+.email-edit-row input { min-width: 0; height: 38px; flex: 1; padding: 0 10px; border: 1px solid #e4e8e1; border-radius: 7px; outline: 0; background: #fbfcfa; color: var(--ink); font-size: 11px; }
+.email-edit-row input:focus { border-color: #91b196; box-shadow: 0 0 0 3px #91b19620; }
+.detail-label { color: #839087; }
+.profile-detail-row strong { color: #334239; font-size: 11px; font-weight: 600; }
+.password-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.password-field { display: grid; min-width: 0; align-content: start; gap: 6px; }
+.password-field--full { grid-column: 1 / -1; }
+.password-form label { color: #48554c; font-size: 10px; font-weight: 700; }
+.password-form input { width: 100%; min-width: 0; height: 39px; padding: 0 10px; border: 1px solid #e4e8e1; border-radius: 7px; outline: 0; background: #fbfcfa; color: var(--ink); font-size: 11px; }
+.password-form input:focus, .profile-topic-form select:focus { border-color: #91b196; box-shadow: 0 0 0 3px #91b19620; }
+.password-submit { grid-column: 1 / -1; justify-self: start; margin-top: 3px; }
+.topics-manager .profile-card-heading { margin-bottom: 12px; }
+.topics-manager > .panel-intro { margin-bottom: 19px; }
+.profile-topic-form > label { display: block; margin-bottom: 7px; color: #48554c; font-size: 10px; font-weight: 700; }
+.profile-topic-form select { min-width: 0; height: 39px; flex: 1; padding: 0 10px; border: 1px solid #e4e8e1; border-radius: 7px; outline: 0; background: #fbfcfa; color: var(--ink); font-size: 10px; }
+.topic-list-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 23px; padding-bottom: 9px; border-bottom: 1px solid #edf0ea; color: #68756c; font-size: 10px; font-weight: 700; }
+.topic-count { display: grid; min-width: 22px; height: 22px; place-items: center; border-radius: 50%; background: #eef3e9; color: var(--green); font-size: 9px; }
+.topic-list { gap: 0; margin-top: 0; }
+.managed-topic { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 1px; border-bottom: 1px solid #edf0ea; }
+.managed-topic-info { display: grid; gap: 4px; min-width: 0; }
+.managed-topic-info strong { color: #35473c; font-size: 11px; }
+.managed-topic-info span { overflow: hidden; color: #8a948c; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.remove-topic { flex: 0 0 auto; padding: 6px 8px; border: 1px solid #eceee8; border-radius: 6px; background: white; color: #8a655b; font-size: 9px; }
+.remove-topic:hover { border-color: #ebc9bc; background: #fff8f5; color: #9f5039; }
+.remove-topic:disabled { opacity: .5; cursor: wait; }
+.back-to-search { display: flex; align-items: center; justify-content: space-between; margin-top: 17px; padding-top: 13px; border-top: 1px solid #edf0ea; color: var(--green); font-size: 10px; font-weight: 700; }
+
+.papers-panel { min-height: 520px; padding: 28px; }
+.papers-panel--wide { min-height: 560px; padding: 32px; }
+.papers-heading { margin-bottom: 21px; }
+.papers-heading h2 { font-size: 25px; letter-spacing: -1px; }
+.papers-heading .panel-intro { margin-bottom: 0; }
+.papers-heading-mark { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid #e4eadf; border-radius: 11px; background: #f3f6ef; color: var(--green); font-size: 16px; }
+.search-bar { display: flex; align-items: end; gap: 14px; padding: 14px; border: 1px solid #e9ece6; border-radius: 10px; background: #fafbf8; }
+.followed-topics { display: grid; min-width: 0; flex: 1; gap: 8px; }
+.followed-topics-label { color: #78867b; font-size: 8px; font-weight: 700; letter-spacing: 1.15px; }
+.followed-topic-list { display: flex; min-height: 34px; flex-wrap: wrap; align-items: center; gap: 6px; }
+.followed-topic-chip { padding: 7px 10px; border: 1px solid #dfe8dc; border-radius: 99px; background: #eef4ea; color: #45634c; font-size: 10px; font-weight: 600; }
+.topic-loading { color: #89938a; font-size: 10px; }
+.manage-topics-link { justify-self: start; color: var(--green); font-size: 9px; font-weight: 700; }
+.manage-topics-link:hover, .empty-state-link:hover { color: var(--green-dark); text-decoration: underline; }
+.search-limit { width: 83px; }
+.search-bar select { padding: 0 10px; }
+.search-button { min-width: 121px; }
+.search-button:disabled { opacity: .48; cursor: not-allowed; transform: none; }
+.results-toolbar { display: flex; justify-content: space-between; margin: 24px 1px 11px; color: #88938a; font-size: 8px; font-weight: 700; letter-spacing: 1.15px; }
+.paper-results { display: grid; gap: 9px; }
+.empty-state { display: grid; min-height: 236px; align-content: center; justify-items: center; text-align: center; }
+.empty-icon { display: grid; width: 50px; height: 50px; margin-bottom: 13px; place-items: center; border: 1px solid #e5eade; border-radius: 16px; background: #f5f7f0; color: #779074; font-size: 30px; }
+.empty-state h3 { margin-bottom: 6px; font: 700 15px "Manrope", sans-serif; }
+.empty-state p { max-width: 270px; margin-bottom: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.empty-state-link { margin-top: 13px; color: var(--green); font-size: 10px; font-weight: 700; }
+.paper-card { padding: 15px 16px; border: 1px solid #ebeee8; border-radius: 9px; background: white; animation: appear .24s ease both; }
+.paper-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: #8a958c; font-size: 9px; }
+.source-pill { padding: 4px 7px; border-radius: 99px; background: #edf3eb; color: #4b7456; font-size: 8px; font-weight: 700; text-transform: uppercase; }
+.paper-title { margin: 0 0 6px; font: 700 13px/1.5 "Manrope", sans-serif; letter-spacing: -.2px; }
+.paper-title a:hover { color: var(--green); }
+.paper-authors { margin: 0 0 8px; color: #69756d; font-size: 10px; line-height: 1.55; }
+.paper-abstract { margin: 0; color: #7b857d; font-size: 10px; line-height: 1.65; }
+.paper-abstract[hidden] { display: none; }
+.abstract-toggle { margin-top: 9px; padding: 0; border: 0; background: transparent; color: var(--green); font-size: 9px; font-weight: 700; }
+.footer { display: flex; align-items: center; justify-content: space-between; min-height: 65px; border-top: 1px solid rgb(29 41 37 / 8%); color: #89938a; font-size: 10px; }
+.footer-brand { color: var(--ink); font-size: 13px; }
+.footer-brand .brand-mark { width: 23px; height: 23px; border-radius: 7px 7px 7px 2px; font-size: 14px; }
+.footer a:last-child { color: #536159; font-weight: 600; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+@keyframes appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 760px) {
+  .page-shell { width: min(100% - 30px, 570px); }
+  .hero { min-height: 260px; }
+  .hero-art { right: -88px; opacity: .42; transform: scale(.85); transform-origin: center right; }
+  .hero-copy { max-width: 390px; }
+  .auth-gate { grid-template-columns: 1fr 330px; gap: 25px; padding: 18px 0 55px; }
+  .dashboard-intro { min-height: 175px; padding-inline: 5px; }
+  .intro-note { margin-right: 12px; }
+  .workspace-grid { grid-template-columns: 1fr; }
+  .sidebar { grid-template-columns: 1fr; }
+  .topics-panel { position: static; }
+  .profile-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .page-shell { width: calc(100% - 26px); }
+  .topbar { height: 68px; }
+  .topbar-right { gap: 8px; }
+  .header-account { gap: 6px; padding-left: 8px; }
+  .header-username { max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-link-text { display: none; }
+  .topbar-right .service-indicator { display: none; }
+  .service-indicator { padding: 7px 8px; }
+  .hero { min-height: 245px; }
+  .hero-art { right: -133px; opacity: .27; }
+  h1 { font-size: 47px; }
+  .hero-description { max-width: 300px; font-size: 12px; }
+  .dashboard-intro { min-height: 155px; padding: 20px 0; }
+  .dashboard-intro h1 { font-size: 31px; letter-spacing: -1.5px; }
+  .dashboard-intro .hero-description { max-width: 270px; font-size: 11px; }
+  .intro-note { display: none; }
+  .profile-heading { padding: 30px 2px 20px; }
+  .profile-heading h1 { font-size: 30px; letter-spacing: -1.5px; }
+  .profile-card { padding: 19px 16px; }
+  .email-edit-row { align-items: stretch; flex-direction: column; }
+  .email-edit-row .button { align-self: flex-start; }
+  .password-form { grid-template-columns: 1fr; }
+  .password-field--full { grid-column: auto; }
+  .auth-gate { grid-template-columns: 1fr; gap: 24px; padding: 12px 0 45px; }
+  .auth-intro h2 { font-size: 31px; }
+  .auth-card { padding: 20px; }
+  .sidebar { grid-template-columns: 1fr; }
+  .papers-panel { min-height: 450px; padding: 20px 15px; }
+  .search-bar { flex-wrap: wrap; }
+  .followed-topics { flex-basis: 100%; }
+  .search-limit { flex: 1; }
+  .search-button { flex: 1; }
+  .footer { gap: 9px; font-size: 8px; }
+  .footer-brand { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Search controls reuse the existing visual system. */
+.search-bar { flex-wrap: wrap; }
+.search-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; width: 100%; }
+.search-fields label { display: grid; gap: 6px; font-size: .8rem; }
+.search-fields input, .search-fields select { width: 100%; min-width: 0; padding: 10px; border: 1px solid #d9dfd2; border-radius: 8px; background: white; }
+#paging { margin: 20px 0; }
+#saved-searches button { margin-left: 10px; }
+
+.button-row { flex-wrap: wrap; }
+.paper-source-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; font-size: 11px; }
+.paper-meta { flex-wrap: wrap; }
+
+/* Research desk: simple controls, spacious reading, a dedicated topic subscription. */
+.research-workspace { display: grid; gap: 34px; padding: 28px 0 64px; }
+.research-search { padding: 30px; border-radius: 20px; }
+.research-search-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.research-search-heading h2 { font-size: 25px; letter-spacing: -1px; }
+.research-search-heading p:not(.section-kicker) { margin: 9px 0 0; color: #738071; font-size: 13px; }
+.research-mark { color: #86a170; font-size: 36px; padding: 10px; }
+.query-entry { display: flex; gap: 12px; align-items: center; min-height: 66px; padding: 7px 8px 7px 18px; background: #f8f9f4; border: 1px solid #dce4d5; border-radius: 12px; }
+.query-entry:focus-within { border-color: #65906d; box-shadow: 0 0 0 3px #6e926414; }
+.query-icon { color: #71906b; font-size: 29px; }
+.query-entry input { width: 100%; min-width: 0; padding: 10px 0; border: 0; outline: none; background: transparent; color: var(--ink); font-size: 16px; }
+.query-entry input::placeholder { color: #98a18f; }
+.query-entry .button { flex-shrink: 0; min-height: 48px; padding: 0 21px; font-size: 12px; border-radius: 9px; }
+.search-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 17px; }
+.text-button { display: inline-flex; align-items: center; border: 0; background: transparent; padding: 9px 8px; color: #53694e; font-size: 12px; font-weight: 600; cursor: pointer; }
+.follow-search-link { margin-left: auto; }
+.advanced-filters { position: relative; }
+.advanced-filters > summary { display: flex; align-items: center; gap: 10px; padding: 9px 13px; border: 1px solid #e2e7db; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.advanced-filters > summary::-webkit-details-marker { display: none; }
+.advanced-filters[open] { display: contents; }
+.advanced-filters[open] > summary { background: #edf3e7; border-color: #cbdcc3; order: 0; }
+.filter-count { min-width: 18px; padding: 2px 5px; border-radius: 5px; background: #dce8d2; font-size: 10px; }
+.filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; order: 5; padding: 23px; margin-top: 4px; border: 1px solid #e3e8dc; border-radius: 12px; background: #fafbf7; }
+.filter-grid label, .subscription-form > label:not(.subscription-consent) { display: grid; gap: 8px; color: #56664e; font-size: 12px; font-weight: 600; }
+.filter-grid input, .filter-grid select { width: 100%; min-width: 0; height: 42px; padding: 0 11px; border: 1px solid #dce3d5; border-radius: 7px; background: white; color: #374a34; font-size: 12px; }
+.filter-buttons { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 9px; }
+.filter-buttons .button { min-height: 38px; padding: 0 16px; font-size: 11px; }
+.sort-control, .page-size-control { display: flex; gap: 9px; align-items: center; color: #85907b; font-size: 11px; }
+.sort-control { padding-left: 12px; border-left: 1px solid #e4e8df; }
+.sort-control select, .page-size-control select { max-width: 140px; border: 0; outline: none; background: transparent; padding: 8px 2px; color: #40563a; font-size: 12px; font-weight: 600; }
+.followed-topics-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 21px; padding-top: 19px; border-top: 1px solid #edf0e6; }
+.followed-topics-strip .manage-topics-link { margin-left: auto; font-size: 11px; }
+.followed-topic-chip { border: 1px solid #e3e9d9; cursor: pointer; font: 500 11px "DM Sans", sans-serif; }
+.results-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 3px; }
+.results-heading h2 { max-width: 780px; font-size: 25px; line-height: 1.4; overflow-wrap: anywhere; }
+.results-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 17px 3px 0; color: #788570; font-size: 12px; }
+.source-caption { color: #7f8c75; font-size: 11px; }
+.source-caption span { margin: 0 8px; color: #b4bda8; }
+.provider-status { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.provider-chip { display: inline-flex; gap: 7px; align-items: center; padding: 7px 11px; border: 1px solid #e1e7d8; border-radius: 99px; background: #fafbf6; color: #6d7c61; font-size: 10px; }
+.provider-chip::before { width: 5px; height: 5px; border-radius: 50%; background: #8ca777; content: ""; }
+.provider-chip[data-status="error"], .provider-chip[data-status="cooldown"] { color: #a36343; background: #fff8ec; border-color: #ebddc8; }
+.provider-chip[data-status="error"]::before, .provider-chip[data-status="cooldown"]::before { background: #c58b62; }
+.provider-chip[data-status="loading"] { color: #8b8c66; }
+.provider-chip[data-status="unsupported"] { opacity: .65; }
+.stale-warning { flex-basis: 100%; padding: 12px 16px; border-radius: 10px; background: #fff4df; color: #8d6739; font-size: 12px; line-height: 1.6; }
+.research-workspace .paper-results { gap: 14px; }
+.research-workspace .paper-card { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding: 26px 28px; border: 1px solid #e2e7da; border-radius: 14px; background: #fff; box-shadow: 0 3px 12px #31412b03; animation: none; }
+.paper-number { padding-top: 2px; color: #a5b195; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.research-workspace .paper-meta { gap: 8px 12px; margin-bottom: 11px; color: #839078; font-size: 11px; }
+.research-workspace .paper-title { margin: 0 0 10px; font-size: 20px; font-weight: 600; line-height: 1.45; letter-spacing: -.5px; }
+.research-workspace .paper-title a:hover { color: #497341; }
+.research-workspace .paper-authors { margin-bottom: 14px; color: #87927c; font-size: 12px; line-height: 1.6; }
+.paper-excerpt, .research-workspace .paper-abstract { margin: 0 0 14px; color: #66735d; font-size: 13px; line-height: 1.85; }
+.paper-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.paper-reading-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+.paper-stat { padding: 5px 8px; border-radius: 5px; background: #f3f6ed; color: #6b7f5d; font-size: 10px; }
+.paper-stat.oa { background: #eaf2e2; color: #4b713c; }
+.paper-card-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 17px; padding-top: 14px; border-top: 1px solid #eff2e9; }
+.research-workspace .paper-source-links { gap: 9px; margin: 0; color: #819173; font-size: 10px; }
+.research-workspace .paper-source-links a:hover { text-decoration: underline; }
+.paper-read-link { color: #3e683d; font-size: 11px; font-weight: 700; }
+.research-workspace .abstract-toggle { padding: 0; color: #608153; font-size: 11px; }
+.research-empty { min-height: 300px; padding: 50px 24px; background: #fbfcf7; border: 1px dashed #dce5cf; border-radius: 14px; }
+.empty-search-symbol { display: grid; width: 52px; height: 52px; margin: 0 auto 17px; place-items: center; border-radius: 16px; background: #edf2e4; color: #739062; font-size: 33px; }
+.research-empty h3 { color: #405539; font-size: 20px; font-weight: 600; }
+.research-empty p { max-width: 380px; margin: 0 auto; color: #8a967e; font-size: 12px; }
+.suggested-searches { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.suggested-searches button { padding: 9px 12px; border: 1px solid #e0e7d4; border-radius: 7px; background: white; color: #688355; font-size: 11px; }
+.research-paging { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+.research-paging .button { min-height: 40px; font-size: 11px; }
+#page-indicator { padding: 0 8px; color: #849277; font-size: 11px; }
+#expand-search { margin-left: auto; }
+.ranking-note { margin-top: 18px; color: #8b967f; font-size: 11px; line-height: 1.8; }
+.ranking-note summary { cursor: pointer; }
+.ranking-note p { max-width: 760px; margin: 10px 0 0; }
+.saved-research-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 15px; }
+.saved-research-heading h2 { font-size: 21px; }
+.saved-research-heading > span { color: #91a080; font-size: 11px; }
+#saved-searches { display: grid; gap: 9px; }
+.saved-search-card { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 19px 22px; border: 1px solid #e1e8d6; border-radius: 11px; background: #fcfdf9; }
+.saved-search-info { min-width: 0; }
+.saved-search-info strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.saved-search-info p { margin: 6px 0 0; color: #8a967e; font-size: 11px; overflow-wrap: anywhere; }
+.saved-search-actions { display: flex; flex-wrap: wrap; gap: 5px; flex-shrink: 0; }
+.saved-search-actions button { border: 0; border-radius: 6px; padding: 8px 10px; background: #eff3e9; color: #688150; font-size: 10px; }
+.saved-state { display: inline-block; margin-left: 10px; padding: 4px 7px; border-radius: 5px; background: #edf2e4; color: #789266; font-size: 9px; font-weight: 500; }
+.saved-state.pending { background: #faf0df; color: #b18a4f; }
+.shelf-empty { padding: 22px; border: 1px dashed #dfe6d4; border-radius: 10px; color: #91a080; font-size: 12px; }
+.subscription-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding: 40px 44px; border: 1px solid #dce6cd; border-radius: 20px; background: #eaf0df; scroll-margin-top: 24px; }
+.subscription-icon { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 21px; border-radius: 12px; border: 1px solid #d6e2c6; color: #68894f; font-size: 22px; }
+.subscription-copy h2 { margin-bottom: 17px; font-size: 33px; line-height: 1.25; letter-spacing: -1.4px; }
+.subscription-copy > p:not(.section-kicker) { max-width: 360px; margin-bottom: 20px; color: #7d8f6a; font-size: 12px; line-height: 1.85; }
+.subscription-topic { display: grid; gap: 7px; margin-top: 24px; }
+.subscription-topic > span { color: #91a37b; font-size: 9px; font-weight: 700; letter-spacing: 1.7px; }
+.subscription-topic strong { color: #65824d; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.subscription-form { display: grid; gap: 9px; }
+.subscription-form > label span { color: #9aa98b; font-size: 10px; font-weight: 400; margin-left: 5px; }
+.subscription-form > input { width: 100%; min-width: 0; min-height: 46px; margin-bottom: 8px; padding: 0 13px; border: 1px solid #d6e0c9; border-radius: 8px; background: #f8faf3; outline: none; font-size: 13px; color: #3e5831; }
+.subscription-form > input:focus { border-color: #7c9b64; box-shadow: 0 0 0 3px #72945a15; }
+.subscription-form .subscription-consent { display: flex; align-items: flex-start; gap: 10px; margin: 5px 0 9px; cursor: pointer; }
+.subscription-consent input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--green); }
+.subscription-form .subscription-consent span { margin: 0; color: #7c8d6a; font-size: 11px; line-height: 1.7; }
+.subscription-form .button { min-height: 46px; width: 100%; font-size: 12px; }
+.subscription-hint { margin: 4px 0 0; color: #8fa17c; font-size: 10px; line-height: 1.7; }
+.subscription-status { margin: 5px 0 0; color: #496c35; font-size: 12px; line-height: 1.7; }
+.subscription-status.error { color: #a06b3e; }
+.research-workspace button:disabled { opacity: .5; cursor: default; transform: none; }
+.research-workspace :focus-visible { outline: 2px solid #6a8e58; outline-offset: 3px; }
+@media (max-width: 850px) {
+  .subscription-panel { gap: 32px; padding: 32px; }
+  .subscription-copy h2 { font-size: 28px; }
+  .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .research-workspace { padding-top: 20px; gap: 28px; }
+  .research-search { padding: 20px 16px; border-radius: 14px; }
+  .research-search-heading h2 { font-size: 22px; }
+  .research-search-heading p:not(.section-kicker) { font-size: 11px; line-height: 1.6; }
+  .research-mark { font-size: 27px; }
+  .query-entry { flex-wrap: wrap; padding: 10px; gap: 5px; }
+  .query-icon { width: 24px; text-align: center; }
+  .query-entry input { width: calc(100% - 35px); flex: 1; font-size: 14px; }
+  .query-entry .button { width: 100%; min-height: 42px; }
+  .search-actions { gap: 6px 8px; }
+  .follow-search-link { margin-left: 0; }
+  .sort-control { padding-left: 8px; }
+  .sort-control > label { display: none; }
+  .filter-grid { padding: 16px; gap: 14px; }
+  .followed-topics-strip { gap: 9px; }
+  .followed-topics-strip .followed-topics-label { flex-basis: 100%; }
+  .results-heading h2 { font-size: 21px; }
+  .page-size-control > label { display: none; }
+  .source-caption { font-size: 10px; }
+  .research-workspace .paper-card { grid-template-columns: 23px minmax(0, 1fr); gap: 6px; padding: 21px 16px; }
+  .research-workspace .paper-title { font-size: 17px; }
+  .paper-excerpt, .research-workspace .paper-abstract { font-size: 12px; }
+  .paper-reading-meta { gap: 6px; }
+  .paper-card-footer { gap: 13px; }
+  #expand-search { flex-basis: 100%; margin: 9px 0 0; }
+  .saved-research-heading > span { display: none; }
+  .saved-search-card { align-items: flex-start; flex-direction: column; gap: 13px; padding: 17px; }
+  .saved-search-actions { flex-wrap: wrap; }
+  .subscription-panel { grid-template-columns: 1fr; gap: 28px; padding: 26px 21px; border-radius: 15px; }
+  .subscription-copy h2 br { display: none; }
+  .subscription-topic { margin-top: 16px; }
+}
+</style>
+
+  </head>
+  <body><div style="padding:9px;text-align:center;background:#e6edda;color:#67804f;font:11px Arial;">DESIGN PREVIEW · SAMPLE RESULTS · EMAIL SENDING DISABLED</div>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Fieldnotes home">
+          <span class="brand-mark" aria-hidden="true">f.</span>
+          <span>fieldnotes<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-right">
+          <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+
+          <a class="header-account" href="/profile" aria-label="Manage profile and topics">
+            <span class="header-avatar">D</span>
+            <span class="header-username">Design preview</span>
+            <span class="profile-link-text">Profile ↗</span>
+          </a>
+
+          <span class="service-indicator"><span class="indicator-dot"></span> API ready</span>
+        </div>
+      </header>
+
+      <main>
+
+        <section class="dashboard-intro">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR RESEARCH SPACE</p>
+            <h1>Your research desk<span>.</span></h1>
+            <p class="hero-description">Keep the topics you follow close, and discover what’s new.</p>
+          </div>
+          <div class="intro-note"><span class="intro-note-mark">✳</span><span>Curiosity,<br>organized.</span></div>
+        </section>
+
+
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+
+        <section id="workspace" class="research-workspace" data-user-id="0" data-username="Design preview" aria-label="Research workspace">
+          <section class="panel research-search">
+            <div class="research-search-heading">
+              <div><p class="section-kicker">A WIDER VIEW OF RESEARCH</p><h2>Explore papers</h2><p>One search. Three sources. More room for discovery.</p></div>
+              <span class="research-mark" aria-hidden="true">✳</span>
+            </div>
+            <form id="search-form">
+              <label class="sr-only" for="paper-query">Search papers</label>
+              <div class="query-entry"><span class="query-icon" aria-hidden="true">⌕</span><input id="paper-query" maxlength="500" placeholder="What would you like to explore?" autocomplete="off"><button id="search-button" class="button button-primary" type="submit">Search papers <span aria-hidden="true">↗</span></button></div>
+              <div class="search-actions">
+                <details id="advanced-filters" class="advanced-filters">
+                  <summary>Filters <span id="filter-count" class="filter-count" hidden>0</span><span aria-hidden="true">⌄</span></summary>
+                  <div class="filter-grid">
+                    <label>Search in<select id="search-field"><option value="all">All fields</option><option value="title">Title</option><option value="abstract">Abstract · arXiv</option><option value="author">Author</option></select></label>
+                    <label>arXiv category<select id="search-category"><option value="">All categories</option></select></label>
+                    <label>Published from<input id="date-from" type="date"></label>
+                    <label>Published until<input id="date-to" type="date"></label>
+                    <label>Access<select id="open-access"><option value="">Any access</option><option value="true">Open access</option><option value="false">Closed access</option></select></label>
+                    <label>Minimum citations<input id="min-citations" type="number" min="0" placeholder="Any number"></label>
+                    <div class="filter-buttons"><button id="reset-filters" class="button button-quiet" type="button">Reset filters</button><button class="button button-primary" type="submit">Apply filters →</button></div>
+                  </div>
+                </details>
+                <div class="sort-control"><label for="search-sort">Sort by</label><select id="search-sort"><option value="relevance">Relevance</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select></div>
+                <button id="save-search" class="text-button save-search-button" type="button">＋ Save search</button>
+                <a class="text-button follow-search-link" href="#subscription-panel">Follow this topic ↗</a>
+              </div>
+            </form>
+            <div id="followed-topics" class="followed-topics-strip"><span class="followed-topics-label">SEARCHING YOUR TOPICS</span><div id="followed-topic-list" class="followed-topic-list"><span class="topic-loading">Loading your topics…</span></div><a class="manage-topics-link" href="/profile">Manage topics ↗</a></div>
+          </section>
+
+          <section class="research-results" aria-label="Search results">
+            <div class="results-heading"><div><p id="results-label" class="section-kicker">YOUR NEXT READING LIST</p><h2 id="active-query-title">A good place to start.</h2></div><div class="page-size-control"><label for="paper-limit">Per page</label><select id="paper-limit"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></div></div>
+            <div class="results-summary"><span id="results-count">Search the ideas you care about.</span><span class="source-caption">arXiv <span>·</span> OpenAlex <span>·</span> Crossref</span></div>
+            <div id="provider-status" class="provider-status" role="status" aria-live="polite"></div>
+            <div id="paper-results" class="paper-results"><div class="empty-state research-empty"><span class="empty-search-symbol" aria-hidden="true">⌕</span><h3>Curiosity starts with a question.</h3><p>Enter a research topic above, or choose one of your followed topics.</p><div class="suggested-searches"><button type="button" data-query="federated learning privacy">Federated learning ↗</button><button type="button" data-query="serverless computing">Serverless computing ↗</button><button type="button" data-query="graph neural networks">Graph neural networks ↗</button></div></div></div>
+            <div id="paging" class="research-paging" hidden><button id="previous-page" class="button button-quiet" type="button">← Previous</button><span id="page-indicator">Page 1</span><button id="next-page" class="button button-quiet" type="button">Next →</button><button id="expand-search" class="button button-primary" type="button">Discover more papers ＋</button></div>
+            <details class="ranking-note"><summary>How are these papers ranked?</summary><p>Relevance combines each source’s result order. It is a discovery ranking, not a quality score. Citation counts belong to the named index. Viewed pages stay stable as more candidates are retrieved.</p></details>
+          </section>
+
+          <section class="saved-research" aria-labelledby="saved-research-title"><div class="saved-research-heading"><h2 id="saved-research-title">Your research shelf</h2><span>Saved searches &amp; email topics</span></div><div id="saved-searches" aria-live="polite"></div></section>
+
+          <section id="subscription-panel" class="subscription-panel" aria-labelledby="subscription-heading">
+            <div class="subscription-copy"><span class="subscription-icon" aria-hidden="true">✉</span><p class="section-kicker">LET THE NEXT PAPER FIND YOU</p><h2 id="subscription-heading">Keep a good idea<br>within reach.</h2><p>Follow this search and its filters. New papers, useful abstracts and direct links — in one easy-to-read research brief.</p><div class="subscription-topic"><span>FOLLOWING</span><strong id="subscription-topic">Your next research topic</strong></div></div>
+            <form id="subscription-form" class="subscription-form">
+              <label for="saved-name">Topic name <span>optional</span></label><input id="saved-name" placeholder="e.g. My cloud research" maxlength="100">
+              <label for="subscription-email">Send updates to</label><input id="subscription-email" type="email" autocomplete="email" placeholder="you@example.com" value="you@example.com" required maxlength="254">
+              <label class="subscription-consent" for="email-consent"><input id="email-consent" type="checkbox" required><span>I'd like email updates for this topic. I can unsubscribe at any time.</span></label>
+              <button id="subscribe-button" class="button button-primary" type="submit">Follow this topic <span aria-hidden="true">→</span></button>
+              <p class="subscription-hint">We'll email you a confirmation link first. Your profile email stays unchanged.</p><p id="subscription-status" class="subscription-status" role="status" aria-live="polite"></p>
+            </form>
+          </section>
+        </section>
+
+      </main>
+
+      <footer class="footer">
+        <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">f.</span><span>fieldnotes<span class="brand-period">.</span></span></a>
+        <span>Research, gathered thoughtfully.</span>
+        <a href="/redoc" target="_blank" rel="noreferrer">About this API <span aria-hidden="true">↗</span></a>
+      </footer>
+    </div>
+  <script>const previewResult={"session_id": "design-preview", "papers": [{"title": "ANALYTICAL CLOUD SYSTEM ERI Digital health analysis using Spectral analysis in AI", "authors": ["Elena van Dijk"], "abstract": null, "doi": "10.47363/jeast/2021/vid/1006", "arxiv_id": null, "published": "2121-04-30", "year": 2121, "categories": [], "fields_of_study": [], "citation_count": 0, "citation_source": "crossref", "citation_counts": {"crossref": 0}, "open_access": null, "open_access_url": null, "publication_type": "journal-article", "url": "https://doi.org/10.47363/jeast/2021/vid/1006", "source_id": "10.47363/jeast/2021/vid/1006", "source": "crossref", "sources": {"crossref": "10.47363/jeast/2021/vid/1006"}, "source_urls": {"crossref": "https://doi.org/10.47363/jeast/2021/vid/1006"}, "ranks": {"crossref": 1}, "rrf_score": 0.01639344262295082}, {"title": "Future VLSI Architectures for Neuromorphic Computing, Edge AI and Sustainable Systems", "authors": ["R Bhaskar Nihal Varma"], "abstract": "The future of Very Large Scale Integration (VLSI) architectures is being fundamentally reshaped by the intersecting demands of Neuromorphic computing, edge artificial intelligence (AI), and sustainable electronic systems. As traditional CMOS scaling nears its physical limitations, researchers are exploring bio-inspired Neuromorphic designs that mimic the brain's energy-efficient computing mechanisms using spiking neural networks (SNNs), as demonstrated by platforms like Intel\u2019s Loihi and IBM\u2019s True North (Davies et al., 2018; Merolla et al., 2014). In parallel, edge AI is driving the need for VLSI systems capable of performing high-speed, low-latency inference directly on-device, thus reducing reliance on cloud infrastructure. Hardware accelerators such as Eyeriss and Google\u2019s EdgeTPU offer promising solutions through energy-aware architecture and domain-specific design (Chen et al., 2019; Jouppi et al., 2017). These innovations are increasingly evaluated not just on performance, but also on ecological impact. Emerging sustainable VLSI solutions include non-volatile memory technologies like ReRAM and PCM, in memory computing approaches that reduce data movement, and eco-friendly materials like carbon nanotubes and organic semiconductors (Sebastian et al., 2020; Rajendran et al., 2020). However, despite significant advancements, challenges persist in fabrication scalability, algorithm-hardware co-design, and lifecycle sustainability assessment. This paper explores the synergetic evolution of these domains and highlights the critical need for interdisciplinary collaboration to develop future VLSI architectures that are intelligent, efficient, and environmentally responsible. The convergence of Neuromorphic computing, edge AI, and green hardware marks a paradigm shift, positioning VLSI not only as a medium for computation but as a cornerstone of sustainable technological progress.", "doi": "10.61877/ijmrp.v3i7.293", "arxiv_id": null, "published": "2027-07-25", "year": 2027, "categories": [], "fields_of_study": [], "citation_count": 0, "citation_source": "crossref", "citation_counts": {"crossref": 0}, "open_access": null, "open_access_url": null, "publication_type": "journal-article", "url": "https://doi.org/10.61877/ijmrp.v3i7.293", "source_id": "10.61877/ijmrp.v3i7.293", "source": "crossref", "sources": {"crossref": "10.61877/ijmrp.v3i7.293"}, "source_urls": {"crossref": "https://doi.org/10.61877/ijmrp.v3i7.293"}, "ranks": {"crossref": 11}, "rrf_score": 0.014084507042253521}, {"title": "Computing \u2018Innovation Competition\u2019", "authors": ["Thibault Schrepel", "Teodora Groza"], "abstract": null, "doi": "10.4337/9781035311231.computing.innovation.competition", "arxiv_id": null, "published": "2027-05-28", "year": 2027, "categories": [], "fields_of_study": [], "citation_count": 0, "citation_source": "crossref", "citation_counts": {"crossref": 0}, "open_access": null, "open_access_url": null, "publication_type": "book-chapter", "url": "https://doi.org/10.4337/9781035311231.computing.innovation.competition", "source_id": "10.4337/9781035311231.computing.innovation.competition", "source": "crossref", "sources": {"crossref": "10.4337/9781035311231.computing.innovation.competition"}, "source_urls": {"crossref": "https://doi.org/10.4337/9781035311231.computing.innovation.competition"}, "ranks": {"crossref": 14}, "rrf_score": 0.013513513513513514}], "total": 3, "candidates": 3, "loading": false, "provisional": false, "has_more": false, "can_expand": false, "provider_status": {"arxiv": "ok", "openalex": "ok", "crossref": "ok"}, "provider_counts": {"arxiv": 3, "openalex": 3, "crossref": 3}, "provider_errors": {}, "stale": false};window.fetch=async(url,options={})=>{let body=[];if(String(url).includes('/api/search'))body=previewResult;else if(String(url).includes('/api/tags')||String(url).includes('/tags'))body=[{name:'cs.DC'},{name:'cs.AI'},{name:'cs.LG'}];else if(options.method==='POST')body={id:'preview',confirmation_sent:false};return new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}})};</script><script>const notice = document.querySelector("#notice");
+const accountForm = document.querySelector("#account-form");
+const paperResults = document.querySelector("#paper-results");
+const searchButton = document.querySelector("#search-button");
+const workspace = document.querySelector("#workspace");
+const followedTopicList = document.querySelector("#followed-topic-list");
+const sourceNames = { arxiv: "arXiv", openalex: "OpenAlex", crossref: "Crossref", semantic_scholar: "Semantic Scholar" };
+const queryFields = { q: "paper-query", field: "search-field", category: "search-category", date_from: "date-from", date_to: "date-to", open_access: "open-access", min_citations: "min-citations", sort: "search-sort" };
+let noticeTimer, pollTimer, activeSession = null, currentPage = 1, currentQuery = null;
+let searchController, searchVersion = 0;
+const expandedPapers = new Set();
+const byId = id => document.getElementById(id);
+const setText = (id, text) => { if (byId(id)) byId(id).textContent = text; };
+function element(tag, className, text) {
+  const item = document.createElement(tag);
+  if (className) item.className = className;
+  if (text != null) item.textContent = text;
+  return item;
+}
+function link(text, url, className = "") {
+  const item = element("a", className, text);
+  try { const parsed = new URL(url); item.href = ["https:", "http:"].includes(parsed.protocol) ? parsed.href : "#"; }
+  catch { item.href = "#"; }
+  item.target = "_blank";
+  item.rel = "noreferrer";
+  return item;
+}
+function showNotice(message, isError = false) {
+  window.clearTimeout(noticeTimer);
+  notice.textContent = message;
+  notice.classList.toggle("error", isError);
+  notice.hidden = false;
+  noticeTimer = window.setTimeout(() => { notice.hidden = true; }, 6500);
+}
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, { ...options, headers: { ...(options.body ? { "Content-Type": "application/json" } : {}), ...options.headers } });
+  const body = response.status === 204 ? null : await response.json();
+  if (!response.ok) {
+    const detail = Array.isArray(body?.detail) ? body.detail.map(item => item.msg).join("; ") : body?.detail;
+    throw new Error(body?.message || detail || `Request failed (${response.status})`);
+  }
+  return body;
+}
+if (accountForm) accountForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const action = event.submitter?.dataset.action;
+  if (!action) return;
+  const username = accountForm.elements.username.value.trim(), password = accountForm.elements.password.value;
+  try {
+    await requestJson(action === "register" ? "/api/users" : "/api/login", { method: "POST", body: JSON.stringify(action === "register" ? { username, password, email: accountForm.elements.email.value.trim() } : { username, password }) });
+    window.location.reload();
+  } catch (error) { showNotice(error.message, true); }
+});
+
+function readQuery() {
+  const query = {};
+  for (const [key, id] of Object.entries(queryFields)) {
+    const value = byId(id)?.value.trim() || "";
+    if (value !== "") query[key] = key === "open_access" ? value === "true" : key === "min_citations" ? Number(value) : value;
+  }
+  if (!query.q && !query.category) throw new Error("Enter a research topic or choose an arXiv category first.");
+  return query;
+}
+function updateQuerySummary() {
+  const active = ["search-field", "search-category", "date-from", "date-to", "open-access", "min-citations"].filter(id => {
+    const value = byId(id)?.value;
+    return value && value !== "all";
+  }).length;
+  setText("filter-count", active);
+  if (byId("filter-count")) byId("filter-count").hidden = !active;
+  const topic = byId("paper-query")?.value.trim() || byId("search-category")?.value || "Your next research topic";
+  setText("subscription-topic", topic + (active ? ` · ${active} ${active === 1 ? "filter" : "filters"}` : ""));
+}
+function fillQuery(query) {
+  for (const [key, id] of Object.entries(queryFields)) {
+    if (byId(id)) byId(id).value = query[key] == null ? (["field", "sort"].includes(key) ? (key === "field" ? "all" : "relevance") : "") : String(query[key]);
+  }
+  updateQuerySummary();
+}
+function emptyState(title, description) {
+  const box = element("div", "empty-state research-empty");
+  box.append(element("span", "empty-search-symbol", "⌕"), element("h3", "", title), element("p", "", description));
+  paperResults.replaceChildren(box);
+}
+function createPaperCard(paper, index) {
+  const card = element("article", "paper-card");
+  const body = element("div", "paper-card-body");
+  const rank = (currentPage - 1) * Number(byId("paper-limit").value) + index + 1;
+  card.append(element("span", "paper-number", String(rank).padStart(2, "0")), body);
+  const meta = element("div", "paper-meta");
+  const parsed = new Date(paper.published || "invalid");
+  meta.append(element("span", "", Number.isNaN(parsed.getTime()) ? String(paper.year || "Date unavailable") : parsed.toLocaleDateString("en", { year: "numeric", month: "short", day: "numeric" })));
+  if (paper.publication_type) meta.append(element("span", "", paper.publication_type.replaceAll("-", " ")));
+  const title = element("h3", "paper-title"); title.append(link(paper.title, paper.url));
+  const authors = paper.authors || [];
+  const authorText = authors.length ? authors.slice(0, 5).join(", ") + (authors.length > 5 ? ` +${authors.length - 5} more` : "") : "Authors unavailable";
+  const authorLine = element("p", "paper-authors", authorText); authorLine.title = authors.join(", ");
+  const stats = element("div", "paper-reading-meta");
+  const citations = element("span", "paper-stat", paper.citation_count == null ? "Citations unavailable" : `${paper.citation_count.toLocaleString()} citations · ${sourceNames[paper.citation_source] || "source unavailable"}`);
+  citations.title = Object.entries(paper.citation_counts || {}).map(([name, count]) => `${sourceNames[name] || name}: ${count}`).join(" · ");
+  stats.append(citations, element("span", `paper-stat${paper.open_access === true ? " oa" : ""}`, paper.open_access === true ? "Open access" : paper.open_access === false ? "Closed access" : "Access unknown"));
+  body.append(meta, title, authorLine, stats);
+  if (paper.abstract) {
+    const key = paper.doi || paper.arxiv_id || `${paper.source}:${paper.source_id}`;
+    const excerpt = element("p", "paper-excerpt", paper.abstract);
+    const full = element("p", "paper-abstract", paper.abstract);
+    full.id = `paper-abstract-${index}`;
+    const toggle = element("button", "abstract-toggle"); toggle.type = "button";
+    toggle.setAttribute("aria-controls", full.id);
+    function syncAbstract() {
+      const open = expandedPapers.has(key);
+      excerpt.hidden = open; full.hidden = !open;
+      toggle.textContent = open ? "Show less −" : "Read full abstract ＋";
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    toggle.addEventListener("click", () => { expandedPapers.has(key) ? expandedPapers.delete(key) : expandedPapers.add(key); syncAbstract(); });
+    syncAbstract(); body.append(excerpt, full, toggle);
+  } else body.append(element("p", "paper-excerpt", "Abstract unavailable from the current sources."));
+  const footer = element("div", "paper-card-footer"), sources = element("div", "paper-source-links");
+  for (const [name, url] of Object.entries(paper.source_urls || {})) sources.append(link(sourceNames[name] || name, url));
+  if (!sources.children.length) sources.append(element("span", "", Object.keys(paper.sources || {}).map(name => sourceNames[name] || name).join(" · ")));
+  footer.append(sources, link(paper.open_access_url ? "Read open-access version ↗" : "Read paper ↗", paper.open_access_url || paper.url, "paper-read-link"));
+  body.append(footer);
+  return card;
+}
+function renderSearch(result) {
+  activeSession = result.session_id;
+  paperResults.removeAttribute("aria-busy");
+  paperResults.replaceChildren(...result.papers.map(createPaperCard));
+  if (!result.papers.length) {
+    const states = Object.values(result.provider_status || {}).filter(status => status !== "unsupported");
+    const unavailable = states.length && states.every(status => ["error", "cooldown"].includes(status));
+    emptyState(result.loading ? "Connecting the dots…" : unavailable ? "The sources need a moment." : "A little room to explore.", result.loading ? "Your first papers will appear here shortly." : unavailable ? "Research sources are temporarily unavailable. Please try again shortly." : "Try a broader topic, fewer filters, or discover more candidates below.");
+  }
+  setText("results-label", result.provisional ? "PREVIEW · SOURCES STILL SEARCHING" : result.loading ? "DISCOVERING MORE PAPERS" : "YOUR RESEARCH, GATHERED");
+  setText("active-query-title", currentQuery?.q || currentQuery?.category || "Research results");
+  setText("results-count", `${result.total.toLocaleString()} papers · ${result.candidates.toLocaleString()} candidates explored`);
+  setText("page-indicator", `Page ${currentPage}`);
+  byId("paging").hidden = !result.total && !result.can_expand;
+  byId("previous-page").disabled = result.provisional || currentPage <= 1;
+  byId("next-page").disabled = result.provisional || !result.has_more;
+  byId("expand-search").disabled = result.loading || !result.can_expand;
+  const statusBox = byId("provider-status"); statusBox.replaceChildren();
+  for (const [name, status] of Object.entries(result.provider_status || {})) {
+    const text = { ok: "ready", empty: "no matches", loading: "searching", error: "unavailable", cooldown: "retry later", unsupported: "not used for this filter" }[status] || status;
+    const chip = element("span", "provider-chip", `${sourceNames[name] || name} · ${text}`);
+    chip.dataset.status = status;
+    chip.title = result.provider_skipped?.[name] || `${result.provider_counts?.[name] || 0} candidates retrieved`;
+    statusBox.append(chip);
+  }
+  if (result.stale) statusBox.prepend(element("p", "stale-warning", `Sources are unavailable. Showing saved papers from ${Math.max(1, Math.round(result.data_age_seconds / 60))} minutes ago.`));
+  window.clearTimeout(pollTimer);
+  if (result.loading) pollTimer = window.setTimeout(() => loadPage().catch(error => showNotice(error.message, true)), 1500);
+}
+async function loadPage() {
+  const sid = activeSession, page = currentPage;
+  const result = await requestJson(`/api/search/${sid}?page=${page}&page_size=${byId("paper-limit").value}`);
+  if (sid === activeSession && page === currentPage) renderSearch(result);
+}
+async function startSearch() {
+  let query;
+  try { query = readQuery(); } catch (error) { showNotice(error.message, true); return; }
+  searchController?.abort(); searchController = new AbortController();
+  const version = ++searchVersion;
+  window.clearTimeout(pollTimer); expandedPapers.clear();
+  currentQuery = query; currentPage = 1; activeSession = null;
+  searchButton.disabled = true; searchButton.textContent = "Searching…";
+  paperResults.setAttribute("aria-busy", "true");
+  setText("results-label", "SEARCHING YOUR TOPIC");
+  byId("advanced-filters")?.removeAttribute("open");
+  try {
+    const result = await requestJson(`/api/search?${new URLSearchParams(query)}`, { signal: searchController.signal });
+    if (version !== searchVersion) return;
+    activeSession = result.session_id;
+    if (byId("paper-limit").value === "20") renderSearch(result); else await loadPage();
+  } catch (error) { if (error.name !== "AbortError") showNotice(error.message, true); }
+  finally {
+    if (version === searchVersion) { searchButton.disabled = false; searchButton.textContent = "Search papers ↗"; paperResults.removeAttribute("aria-busy"); }
+  }
+}
+byId("search-form")?.addEventListener("submit", event => { event.preventDefault(); startSearch(); });
+byId("previous-page")?.addEventListener("click", () => { currentPage -= 1; loadPage().catch(error => showNotice(error.message, true)); });
+byId("next-page")?.addEventListener("click", () => { currentPage += 1; loadPage().catch(error => showNotice(error.message, true)); });
+byId("expand-search")?.addEventListener("click", async () => {
+  try { byId("expand-search").disabled = true; await requestJson(`/api/search/${activeSession}/expand`, { method: "POST" }); await loadPage(); }
+  catch (error) { showNotice(error.message, true); }
+});
+byId("paper-limit")?.addEventListener("change", () => { currentPage = 1; if (activeSession) loadPage().catch(error => showNotice(error.message, true)); });
+byId("search-sort")?.addEventListener("change", () => { if (currentQuery) startSearch(); });
+byId("reset-filters")?.addEventListener("click", () => {
+  for (const id of ["date-from", "date-to", "search-category", "open-access", "min-citations"]) byId(id).value = "";
+  byId("search-field").value = "all"; updateQuerySummary();
+});
+for (const id of Object.values(queryFields)) byId(id)?.addEventListener("input", updateQuerySummary);
+document.querySelectorAll("[data-query]").forEach(button => button.addEventListener("click", () => { byId("paper-query").value = button.dataset.query; updateQuerySummary(); startSearch(); }));
+
+async function loadFollowedTags() {
+  const [followed, categories] = await Promise.all([requestJson(`/api/users/${workspace.dataset.userId}/tags`), requestJson("/api/tags")]);
+  followedTopicList.replaceChildren();
+  for (const tag of categories) { const option = element("option", "", tag.name); option.value = tag.name; byId("search-category").append(option); }
+  for (const tag of followed) {
+    const chip = element("button", "followed-topic-chip", tag.name); chip.type = "button";
+    chip.addEventListener("click", () => { byId("search-category").value = tag.name; updateQuerySummary(); startSearch(); });
+    followedTopicList.append(chip);
+  }
+  if (!followed.length) followedTopicList.append(element("span", "topic-loading", "Add a topic in your profile, or search anything above."));
+}
+function queryName(query) { return (byId("saved-name")?.value.trim() || query.q || query.category || "My research").slice(0, 100); }
+async function loadSavedSearches() {
+  const records = await requestJson("/api/saved-searches"), container = byId("saved-searches");
+  container.replaceChildren();
+  if (!records.length) container.append(element("p", "shelf-empty", "Save a search above or follow a topic below. Your research will be right here."));
+  for (const record of records) {
+    const row = element("article", "saved-search-card"), info = element("div", "saved-search-info"), actions = element("div", "saved-search-actions");
+    const title = element("strong", "", record.name), state = element("span", `saved-state${record.consent_at && !record.enabled ? " pending" : ""}`, record.enabled ? "Email on" : record.consent_at ? "Email not confirmed / paused" : "Saved search");
+    const query = JSON.parse(record.query);
+    info.append(title, state, element("p", "", (query.q || query.category || "Saved filters") + (record.consent_at && record.email ? ` · ${record.email}` : "")));
+    function action(label, work) {
+      const button = element("button", "", label); button.type = "button";
+      button.onclick = async () => { button.disabled = true; try { await work(); } catch (error) { showNotice(error.message, true); } finally { button.disabled = false; } };
+      actions.append(button);
+    }
+    action("Run search ↗", async () => { fillQuery(query); byId("saved-name").value = record.name; await startSearch(); byId("search-form").scrollIntoView({ behavior: "auto", block: "center" }); });
+    if (record.consent_at) {
+      if (record.enabled) action("Pause email", async () => { await requestJson(`/api/saved-searches/${record.id}/pause`, { method: "POST" }); await loadSavedSearches(); });
+      else action("Confirm email", async () => { const result = await requestJson(`/api/saved-searches/${record.id}/confirm`, { method: "POST" }); showNotice(result.confirmation_sent ? "Confirmation sent. Check your inbox." : "Check your inbox, or try again in a minute. Email updates remain inactive."); });
+    }
+    action("Remove", async () => { await requestJson(`/api/saved-searches/${record.id}`, { method: "DELETE" }); await loadSavedSearches(); });
+    row.append(info, actions); container.append(row);
+  }
+}
+byId("save-search")?.addEventListener("click", async () => {
+  const button = byId("save-search"); button.disabled = true;
+  try { const query = readQuery(); await requestJson("/api/saved-searches", { method: "POST", body: JSON.stringify({ name: queryName(query), query }) }); await loadSavedSearches(); showNotice("Search saved to your research shelf."); }
+  catch (error) { showNotice(error.message, true); } finally { button.disabled = false; }
+});
+byId("subscription-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const status = byId("subscription-status"), button = byId("subscribe-button");
+  button.disabled = true; button.textContent = "Sending confirmation…"; status.textContent = ""; status.classList.remove("error");
+  try {
+    const query = readQuery();
+    const result = await requestJson("/api/saved-searches", { method: "POST", body: JSON.stringify({ name: queryName(query), query, email: byId("subscription-email").value.trim(), email_consent: byId("email-consent").checked }) });
+    status.textContent = result.confirmation_sent ? "You're almost there. Check your inbox and confirm your email to start following this topic." : "Your topic is saved, but confirmation couldn't be sent. Use Confirm email on your research shelf to retry.";
+    status.classList.toggle("error", !result.confirmation_sent);
+    await loadSavedSearches();
+  } catch (error) { status.textContent = error.message; status.classList.add("error"); }
+  finally { button.disabled = false; button.textContent = "Follow this topic →"; }
+});
+async function initialize() {
+  if (!workspace) return;
+  const jobs = await Promise.allSettled([loadFollowedTags(), loadSavedSearches()]);
+  if (jobs.some(job => job.status === "rejected")) showNotice("Some saved topics couldn't load. You can still search papers.", true);
+  const params = new URLSearchParams(window.location.search), query = {};
+  for (const key of Object.keys(queryFields)) if (params.has(key)) query[key] = params.get(key);
+  if (Object.keys(query).length) fillQuery(query);
+  updateQuerySummary();
+  if (query.q || query.category) startSearch();
+  window.addEventListener("focus", () => loadSavedSearches().catch(() => {}));
+}
+initialize();
+</script></body>
+</html>

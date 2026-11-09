@@ -1,0 +1,28 @@
+{
+  "first_ms": 1116.72,
+  "initial_preview": true,
+  "candidates": 400,
+  "matches": 357,
+  "statuses": {
+    "arxiv": "ok",
+    "openalex": "ok",
+    "crossref": "ok"
+  },
+  "errors": {},
+  "top_sources": [
+    [
+      "crossref",
+      "openalex",
+      "arxiv"
+    ],
+    [
+      "crossref",
+      "openalex",
+      "arxiv"
+    ],
+    [
+      "openalex",
+      "arxiv"
+    ]
+  ]
+}

@@ -13,6 +13,10 @@ def main() -> None:
     Returns:
         None.
     """
+    if sys.argv[1:2] == ["run"]:
+        from uvicorn.main import main as uvicorn_cli
+        uvicorn_cli(args=["app.asgi:create_api", "--factory", "--no-access-log", *sys.argv[2:]], prog_name="paper-aggregator run")
+        return
     flask_cli.main(
         args=["--app", "app:create_app", *sys.argv[1:]],
         prog_name="paper-aggregator",

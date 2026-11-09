@@ -1,0 +1,30 @@
+{
+  "queries": 20,
+  "cpu_seconds": 3.337495,
+  "peak_rss_mib": 97.6875,
+  "cache_hit_ratio": 1.0,
+  "providers": {
+    "arxiv": {
+      "calls": 20,
+      "successes": 20,
+      "success_ratio": 1.0
+    },
+    "semantic_scholar": {
+      "calls": 58,
+      "successes": 2,
+      "success_ratio": 0.034482758620689655
+    }
+  },
+  "first_ms": {
+    "p50": 2935.065,
+    "p95": 4356.89
+  },
+  "complete_ms": {
+    "p50": 10185.255000000001,
+    "p95": 10921.5
+  },
+  "warm_ms": {
+    "p50": 2.74,
+    "p95": 10.69
+  }
+}

@@ -1,0 +1,102 @@
+[
+  {
+    "query": "federated learning differential privacy",
+    "sort": "relevance",
+    "first_ms": 1026.14,
+    "complete_ms": 1982.95,
+    "warm_ms": 4.13,
+    "cache_hit": true,
+    "candidates": 400,
+    "matches": 357,
+    "providers": {
+      "arxiv": "ok",
+      "openalex": "ok",
+      "crossref": "ok"
+    },
+    "errors": {},
+    "api_calls": 3,
+    "top_sources": [
+      [
+        "arxiv"
+      ],
+      [
+        "openalex",
+        "arxiv"
+      ],
+      [
+        "arxiv"
+      ]
+    ],
+    "top_citation_sources": [
+      null,
+      "openalex",
+      null
+    ]
+  },
+  {
+    "query": "serverless computing cold start",
+    "sort": "newest",
+    "first_ms": 1486.16,
+    "complete_ms": 2317.09,
+    "warm_ms": 3.29,
+    "cache_hit": true,
+    "candidates": 303,
+    "matches": 295,
+    "providers": {
+      "arxiv": "ok",
+      "openalex": "ok",
+      "crossref": "ok"
+    },
+    "errors": {},
+    "api_calls": 3,
+    "top_sources": [
+      [
+        "crossref"
+      ],
+      [
+        "crossref"
+      ],
+      [
+        "crossref"
+      ]
+    ],
+    "top_citation_sources": [
+      "crossref",
+      "crossref",
+      "crossref"
+    ]
+  },
+  {
+    "query": "graph neural networks",
+    "sort": "citations",
+    "first_ms": 1294.64,
+    "complete_ms": 2478.87,
+    "warm_ms": 3.68,
+    "cache_hit": true,
+    "candidates": 400,
+    "matches": 380,
+    "providers": {
+      "arxiv": "ok",
+      "openalex": "ok",
+      "crossref": "ok"
+    },
+    "errors": {},
+    "api_calls": 3,
+    "top_sources": [
+      [
+        "crossref"
+      ],
+      [
+        "crossref"
+      ],
+      [
+        "crossref"
+      ]
+    ],
+    "top_citation_sources": [
+      "crossref",
+      "crossref",
+      "crossref"
+    ]
+  }
+]

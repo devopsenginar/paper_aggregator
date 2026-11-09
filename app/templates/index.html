@@ -19,7 +19,7 @@
           <span>fieldnotes<span class="brand-period">.</span></span>
         </a>
         <div class="topbar-right">
-          <a class="docs-link" href="/swagger-ui" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+          <a class="docs-link" href="/docs" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
           {% if user %}
           <a class="header-account" href="{{ url_for('profile') }}" aria-label="Manage profile and topics">
             <span class="header-avatar">{{ user.username[:1]|upper }}</span>
@@ -93,52 +93,55 @@
           </div>
         </section>
         {% else %}
-        <section
-          id="workspace"
-          class="workspace-grid workspace-grid--papers"
-          data-user-id="{{ user.id }}"
-          data-username="{{ user.username }}"
-          aria-label="Research workspace"
-        >
-          <section class="panel papers-panel papers-panel--wide">
-            <div class="papers-heading">
-              <div>
-                <p class="section-kicker">THE LATEST FROM ARXIV</p>
-                <h2>Explore papers</h2>
-                <p class="panel-intro">Find new papers from the research topics you follow.</p>
-              </div>
-              <span class="papers-heading-mark" aria-hidden="true">↗</span>
+        <section id="workspace" class="research-workspace" data-user-id="{{ user.id }}" data-username="{{ user.username }}" aria-label="Research workspace">
+          <section class="panel research-search">
+            <div class="research-search-heading">
+              <div><p class="section-kicker">A WIDER VIEW OF RESEARCH</p><h2>Explore papers</h2><p>One search. Three sources. More room for discovery.</p></div>
+              <span class="research-mark" aria-hidden="true">✳</span>
             </div>
-            <form id="search-form" class="search-bar">
-              <div id="followed-topics" class="followed-topics" aria-live="polite">
-                <span class="followed-topics-label">SEARCHING YOUR TOPICS</span>
-                <div id="followed-topic-list" class="followed-topic-list">
-                  <span class="topic-loading">Loading your followed topics…</span>
-                </div>
-                <a class="manage-topics-link" href="/profile">Manage topics <span aria-hidden="true">↗</span></a>
+            <form id="search-form">
+              <label class="sr-only" for="paper-query">Search papers</label>
+              <div class="query-entry"><span class="query-icon" aria-hidden="true">⌕</span><input id="paper-query" maxlength="500" placeholder="What would you like to explore?" autocomplete="off"><button id="search-button" class="button button-primary" type="submit">Search papers <span aria-hidden="true">↗</span></button></div>
+              <div class="search-actions">
+                <details id="advanced-filters" class="advanced-filters">
+                  <summary>Filters <span id="filter-count" class="filter-count" hidden>0</span><span aria-hidden="true">⌄</span></summary>
+                  <div class="filter-grid">
+                    <label>Search in<select id="search-field"><option value="all">All fields</option><option value="title">Title</option><option value="abstract">Abstract · arXiv</option><option value="author">Author</option></select></label>
+                    <label>arXiv category<select id="search-category"><option value="">All categories</option></select></label>
+                    <label>Published from<input id="date-from" type="date"></label>
+                    <label>Published until<input id="date-to" type="date"></label>
+                    <label>Access<select id="open-access"><option value="">Any access</option><option value="true">Open access</option><option value="false">Closed access</option></select></label>
+                    <label>Minimum citations<input id="min-citations" type="number" min="0" placeholder="Any number"></label>
+                    <div class="filter-buttons"><button id="reset-filters" class="button button-quiet" type="button">Reset filters</button><button class="button button-primary" type="submit">Apply filters →</button></div>
+                  </div>
+                </details>
+                <div class="sort-control"><label for="search-sort">Sort by</label><select id="search-sort"><option value="relevance">Relevance</option><option value="newest">Newest first</option><option value="citations">Most cited</option></select></div>
+                <button id="save-search" class="text-button save-search-button" type="button">＋ Save search</button>
+                <a class="text-button follow-search-link" href="#subscription-panel">Follow this topic ↗</a>
               </div>
-              <div class="search-limit">
-                <label for="paper-limit">Papers</label>
-                <select id="paper-limit">
-                  <option value="5">5</option>
-                  <option value="10" selected>10</option>
-                  <option value="20">20</option>
-                  <option value="50">50</option>
-                </select>
-              </div>
-              <button id="search-button" class="button button-primary search-button" type="submit" disabled>Find papers <span aria-hidden="true">↗</span></button>
             </form>
-            <div class="results-toolbar">
-              <span id="results-label">LATEST RESEARCH</span>
-              <span id="results-count"></span>
-            </div>
-            <div id="paper-results" class="paper-results">
-              <div class="empty-state">
-                <div class="empty-icon" aria-hidden="true">⌕</div>
-                <h3>A good place to start.</h3>
-                <p>Your followed topics will guide your paper search.</p>
-              </div>
-            </div>
+            <div id="followed-topics" class="followed-topics-strip"><span class="followed-topics-label">SEARCHING YOUR TOPICS</span><div id="followed-topic-list" class="followed-topic-list"><span class="topic-loading">Loading your topics…</span></div><a class="manage-topics-link" href="/profile">Manage topics ↗</a></div>
+          </section>
+
+          <section class="research-results" aria-label="Search results">
+            <div class="results-heading"><div><p id="results-label" class="section-kicker">YOUR NEXT READING LIST</p><h2 id="active-query-title">A good place to start.</h2></div><div class="page-size-control"><label for="paper-limit">Per page</label><select id="paper-limit"><option value="5">5</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></div></div>
+            <div class="results-summary"><span id="results-count">Search the ideas you care about.</span><span class="source-caption">arXiv <span>·</span> OpenAlex <span>·</span> Crossref</span></div>
+            <div id="provider-status" class="provider-status" role="status" aria-live="polite"></div>
+            <div id="paper-results" class="paper-results"><div class="empty-state research-empty"><span class="empty-search-symbol" aria-hidden="true">⌕</span><h3>Curiosity starts with a question.</h3><p>Enter a research topic above, or choose one of your followed topics.</p><div class="suggested-searches"><button type="button" data-query="federated learning privacy">Federated learning ↗</button><button type="button" data-query="serverless computing">Serverless computing ↗</button><button type="button" data-query="graph neural networks">Graph neural networks ↗</button></div></div></div>
+            <div id="paging" class="research-paging" hidden><button id="previous-page" class="button button-quiet" type="button">← Previous</button><span id="page-indicator">Page 1</span><button id="next-page" class="button button-quiet" type="button">Next →</button><button id="expand-search" class="button button-primary" type="button">Discover more papers ＋</button></div>
+            <details class="ranking-note"><summary>How are these papers ranked?</summary><p>Relevance combines each source’s result order. It is a discovery ranking, not a quality score. Citation counts belong to the named index. Viewed pages stay stable as more candidates are retrieved.</p></details>
+          </section>
+
+          <section class="saved-research" aria-labelledby="saved-research-title"><div class="saved-research-heading"><h2 id="saved-research-title">Your research shelf</h2><span>Saved searches &amp; email topics</span></div><div id="saved-searches" aria-live="polite"></div></section>
+
+          <section id="subscription-panel" class="subscription-panel" aria-labelledby="subscription-heading">
+            <div class="subscription-copy"><span class="subscription-icon" aria-hidden="true">✉</span><p class="section-kicker">LET THE NEXT PAPER FIND YOU</p><h2 id="subscription-heading">Keep a good idea<br>within reach.</h2><p>Follow this search and its filters. New papers, useful abstracts and direct links — in one easy-to-read research brief.</p><div class="subscription-topic"><span>FOLLOWING</span><strong id="subscription-topic">Your next research topic</strong></div></div>
+            <form id="subscription-form" class="subscription-form">
+              <label for="saved-name">Topic name <span>optional</span></label><input id="saved-name" placeholder="e.g. My cloud research" maxlength="100">
+              <label for="subscription-email">Send updates to</label><input id="subscription-email" type="email" autocomplete="email" placeholder="you@example.com" value="{{ user.email or '' }}" required maxlength="254">
+              <button id="subscribe-button" class="button button-primary" type="submit">Follow this topic <span aria-hidden="true">→</span></button>
+              <p class="subscription-hint">Follow to get your first research brief right away. Unsubscribe anytime. Your profile email stays unchanged.</p><p id="subscription-status" class="subscription-status" role="status" aria-live="polite"></p>
+            </form>
           </section>
         </section>
         {% endif %}

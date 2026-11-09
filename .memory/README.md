@@ -4,6 +4,8 @@ This folder documents the Research Paper Aggregator by source folder and
 deployment responsibility. It is intended to help contributors understand
 the project before changing or sharing it.
 
+Current runtime changes: [search.md](search.md) supersedes legacy runtime/default deployment descriptions below.
+
 ## Specification map
 
 | Area | Specification |

@@ -1,0 +1,1 @@
+"""Lightweight asynchronous paper search."""

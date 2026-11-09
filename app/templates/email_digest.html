@@ -1,0 +1,27 @@
+{% extends "email_base.html" %}
+{% block content %}
+<tr><td style="padding:30px;border:1px solid #dce4d8;border-radius:18px;background:#e9efdf;">
+  <p style="margin:0 0 14px;font-size:11px;font-weight:bold;letter-spacing:2px;color:#4e6d50;">YOUR RESEARCH BRIEF · {{ date }}</p>
+  <h1 style="margin:0 0 14px;font-family:Georgia,serif;font-size:34px;line-height:1.18;font-weight:normal;">{{ name }}</h1>
+  <p style="margin:0;font-size:15px;line-height:1.7;color:#53654f;">{{ papers|length }} new papers worth a closer look. The research you follow, brought together.</p>
+  <p style="margin:24px 0 0;"><a href="{{ desk_url }}" style="display:inline-block;padding:13px 20px;border-radius:8px;background:#315e47;color:#fff;font-weight:bold;font-size:13px;text-decoration:none;">Open your research desk ↗</a></p>
+</td></tr>
+{% for paper in papers %}
+<tr><td style="padding-top:16px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e0e5da;border-radius:14px;background:#fff;">
+<tr><td style="padding:26px;">
+  <p style="margin:0 0 12px;color:#70806f;font-size:11px;letter-spacing:.5px;">{{ '%02d'|format(loop.index) }} &nbsp;·&nbsp; {{ paper.date_label }}{% if paper.publication_type %} &nbsp;·&nbsp; {{ paper.publication_type|replace('-', ' ') }}{% endif %}</p>
+  <h2 style="margin:0 0 12px;font-size:21px;line-height:1.4;letter-spacing:-.3px;"><a href="{{ paper.url }}" style="color:#243b30;text-decoration:none;">{{ paper.title }}</a></h2>
+  <p style="margin:0 0 16px;color:#6f796f;font-size:12px;line-height:1.6;">{{ paper.author_label }}</p>
+  <p style="margin:0 0 18px;font-size:12px;line-height:1.8;color:#315e47;">
+    {% if paper.citation_count is not none %}<strong>{{ paper.citation_count }} citations</strong> · {{ paper.citation_label }}{% else %}Citations unavailable{% endif %}
+    &nbsp;·&nbsp; {% if paper.open_access == true %}Open access{% elif paper.open_access == false %}Closed access{% else %}Access unknown{% endif %}
+  </p>
+  <p style="margin:0 0 20px;color:#536157;font-size:14px;line-height:1.8;">{{ paper.abstract_preview }}</p>
+  <p style="margin:0 0 18px;font-size:13px;font-weight:bold;"><a href="{{ paper.open_access_url or paper.url }}" style="color:#315e47;text-decoration:underline;">{% if paper.open_access_url %}Read open-access version{% else %}Read paper{% endif %} ↗</a></p>
+  <p style="margin:0;border-top:1px solid #edf0e8;padding-top:14px;color:#82907f;font-size:11px;line-height:1.8;">Sources: {% for source in paper.source_links %}<a href="{{ source.url }}" style="color:#677b64;text-decoration:underline;">{{ source.name }}</a>{% if not loop.last %} &nbsp;·&nbsp; {% endif %}{% endfor %}</p>
+</td></tr></table>
+</td></tr>
+{% endfor %}
+<tr><td style="padding:20px 12px 0;font-size:11px;line-height:1.7;color:#7b8679;">Citation counts belong to the named index and can differ between sources. Abstracts are excerpts from the original records.</td></tr>
+{% endblock %}
