@@ -111,3 +111,5 @@
 - README'de SQLite'ın yalnız ortak başlangıç kopyası sağladığı, canlı senkronizasyon yapmadığı ve private snapshot'ın hesap/abonelik verisi içerdiği açıklandı. Kullanıcıdan ek onay istenmedi; commit/push bu talep kapsamında yapılacak.
 - SQLite backup snapshot'ları index'e alındı: accounts32768 byte, search6066176 byte; iki dosyada `PRAGMA integrity_check=ok`. Kullanıcı/abonelik verisi kullanıcının talebiyle korunmuştur.
 -35 test, JS syntax ve staged whitespace kontrolü tamamlandı. Index'teki bütün dosyalar yerel gerçek API/session/scheduler anahtarlarının değerlerine karşı tarandı; eşleşme yok. Gerçek `.env` index'te bulunmuyor. Private repo dalına commit/push hazırlanıyor.
+- Push başarılı: kod ve SQLite snapshot commit'i `8478d3d`, `origin/feat/research-search-notifications` dalına gönderildi; remote ref ile yerel commit eşleşmesi doğrulandı. Main dalına merge yapılmadı.
+- Çalışan yerel SQLite dosyaları WAL/journal düzeni veya çalışma sırasında oluşan değişiklikler nedeniyle commit snapshot'ından farklı görünebilir; bunlar korunmuştur. Git'te tutarlı backup kopyaları vardır. `.env` gönderilmedi.
