@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f2">
+    <title>Fieldnotes — Research Paper Aggregator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Fieldnotes home">
+          <span class="brand-mark" aria-hidden="true">f.</span>
+          <span>fieldnotes<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-right">
+          <a class="docs-link" href="/swagger-ui" target="_blank" rel="noreferrer">API docs <span aria-hidden="true">↗</span></a>
+          {% if user %}
+          <a class="header-account" href="{{ url_for('profile') }}" aria-label="Manage profile and topics">
+            <span class="header-avatar">{{ user.username[:1]|upper }}</span>
+            <span class="header-username">{{ user.username }}</span>
+            <span class="profile-link-text">Profile ↗</span>
+          </a>
+          {% endif %}
+          <span class="service-indicator"><span class="indicator-dot"></span> API ready</span>
+        </div>
+      </header>
+
+      <main>
+        {% if not user %}
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR RESEARCH, IN ONE PLACE</p>
+            <h1>Make room for<br><span>good ideas.</span></h1>
+            <p class="hero-description">Follow the topics you care about. Find the latest research, without the noise.</p>
+          </div>
+          <div class="hero-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit orbit-three"></div>
+            <div class="art-center"><span>✳</span></div>
+            <span class="art-label label-one">curiosity</span>
+            <span class="art-label label-two">discovery</span>
+            <span class="art-label label-three">ideas</span>
+          </div>
+        </section>
+        {% else %}
+        <section class="dashboard-intro">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOUR RESEARCH SPACE</p>
+            <h1>Your research desk<span>.</span></h1>
+            <p class="hero-description">Keep the topics you follow close, and discover what’s new.</p>
+          </div>
+          <div class="intro-note"><span class="intro-note-mark">✳</span><span>Curiosity,<br>organized.</span></div>
+        </section>
+        {% endif %}
+
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        {% if not user %}
+        <section class="auth-gate" aria-labelledby="auth-title">
+          <div class="auth-intro">
+            <p class="section-kicker">A QUIETER WAY TO KEEP UP</p>
+            <h2 id="auth-title">Your next good idea<br>starts here<span class="heading-period">.</span></h2>
+            <p>Sign in or create a free account to follow research topics and explore new papers.</p>
+            <div class="auth-benefits">
+              <span><span aria-hidden="true">✓</span> Curate your research topics</span>
+              <span><span aria-hidden="true">✓</span> Explore the latest arXiv papers</span>
+            </div>
+          </div>
+          <div class="auth-card">
+            <p class="section-kicker">WELCOME TO FIELDNOTES</p>
+            <h2>Your account</h2>
+            <p class="panel-intro">Create an account or log in to continue.</p>
+            <form id="account-form" class="stack-form">
+              <label for="username">Username</label>
+              <input id="username" name="username" autocomplete="username" placeholder="e.g. alex_research" required maxlength="80">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" autocomplete="current-password" placeholder="At least 8 characters" required minlength="8">
+              <div class="button-row account-actions">
+                <button class="button button-primary" type="submit" data-action="register">Create account <span aria-hidden="true">→</span></button>
+                <button class="button button-quiet" type="submit" data-action="login" formnovalidate>Log in</button>
+              </div>
+            </form>
+            <p class="small-note">Your password is securely hashed. Your session is managed by the server.</p>
+          </div>
+        </section>
+        {% else %}
+        <section
+          id="workspace"
+          class="workspace-grid workspace-grid--papers"
+          data-user-id="{{ user.id }}"
+          data-username="{{ user.username }}"
+          aria-label="Research workspace"
+        >
+          <section class="panel papers-panel papers-panel--wide">
+            <div class="papers-heading">
+              <div>
+                <p class="section-kicker">THE LATEST FROM ARXIV</p>
+                <h2>Explore papers</h2>
+                <p class="panel-intro">Find new papers from the research topics you follow.</p>
+              </div>
+              <span class="papers-heading-mark" aria-hidden="true">↗</span>
+            </div>
+            <form id="search-form" class="search-bar">
+              <div id="followed-topics" class="followed-topics" aria-live="polite">
+                <span class="followed-topics-label">SEARCHING YOUR TOPICS</span>
+                <div id="followed-topic-list" class="followed-topic-list">
+                  <span class="topic-loading">Loading your followed topics…</span>
+                </div>
+                <a class="manage-topics-link" href="/profile">Manage topics <span aria-hidden="true">↗</span></a>
+              </div>
+              <div class="search-limit">
+                <label for="paper-limit">Papers</label>
+                <select id="paper-limit">
+                  <option value="5">5</option>
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                  <option value="50">50</option>
+                </select>
+              </div>
+              <button id="search-button" class="button button-primary search-button" type="submit" disabled>Find papers <span aria-hidden="true">↗</span></button>
+            </form>
+            <div class="results-toolbar">
+              <span id="results-label">LATEST RESEARCH</span>
+              <span id="results-count"></span>
+            </div>
+            <div id="paper-results" class="paper-results">
+              <div class="empty-state">
+                <div class="empty-icon" aria-hidden="true">⌕</div>
+                <h3>A good place to start.</h3>
+                <p>Your followed topics will guide your paper search.</p>
+              </div>
+            </div>
+          </section>
+        </section>
+        {% endif %}
+      </main>
+
+      <footer class="footer">
+        <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">f.</span><span>fieldnotes<span class="brand-period">.</span></span></a>
+        <span>Research, gathered thoughtfully.</span>
+        <a href="/redoc" target="_blank" rel="noreferrer">About this API <span aria-hidden="true">↗</span></a>
+      </footer>
+    </div>
+  </body>
+</html>

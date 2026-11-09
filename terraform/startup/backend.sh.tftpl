@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y git python3 python3-pip python3-venv libpq-dev
+
+if [ ! -d /opt/paper-aggregator/.git ]; then
+  git clone '${repo_url}' /opt/paper-aggregator
+fi
+id paperapp >/dev/null 2>&1 || useradd --system --home /opt/paper-aggregator --shell /usr/sbin/nologin paperapp
+python3 -m venv /opt/paper-aggregator/.venv
+/opt/paper-aggregator/.venv/bin/pip install --upgrade pip
+/opt/paper-aggregator/.venv/bin/pip install '/opt/paper-aggregator[production]'
+install -m 0644 /opt/paper-aggregator/deploy/paper-aggregator.service /etc/systemd/system/paper-aggregator.service
+chown -R paperapp:paperapp /opt/paper-aggregator
+
+cat > /etc/paper-aggregator.env <<'ENVIRONMENT'
+DATABASE_URL=postgresql+psycopg2://aggregator:${db_password}@${db_ip}:5432/paper_aggregator
+SECRET_KEY=${secret_key}
+PAPER_PROVIDER=${paper_provider}
+SESSION_COOKIE_SECURE=false
+PORT=5000
+ENVIRONMENT
+chown root:paperapp /etc/paper-aggregator.env
+chmod 0640 /etc/paper-aggregator.env
+
+systemctl daemon-reload
+systemctl enable --now paper-aggregator

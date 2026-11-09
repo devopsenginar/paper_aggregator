@@ -1,0 +1,301 @@
+version: "3"
+
+vars:
+  PROJECT_DIR: "{{.TASKFILE_DIR}}"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  orb:up:
+    desc: Create three OrbStack VMs and install services directly on them
+    cmds:
+      - task: orb:create-db
+      - task: orb:create-backend
+      - task: orb:create-frontend
+      - task: orb:deploy
+
+  orb:create-db:
+    desc: Create the named OrbStack PostgreSQL VM if needed
+    cmds:
+      - |
+        if ! orbctl list --quiet | grep -Fxq paper-db; then
+          orbctl create --cpus 2 --memory 2G --disk 24G \
+            --user-data "{{.PROJECT_DIR}}/deploy/orbstack-cloud-init.yaml" \
+            ubuntu:24.04 paper-db
+        else
+          echo "Keeping existing OrbStack machine: paper-db"
+        fi
+
+  orb:create-backend:
+    desc: Create the named OrbStack Flask VM if needed
+    cmds:
+      - |
+        if ! orbctl list --quiet | grep -Fxq paper-backend; then
+          orbctl create --cpus 2 --memory 2G --disk 24G \
+            --user-data "{{.PROJECT_DIR}}/deploy/orbstack-cloud-init.yaml" \
+            ubuntu:24.04 paper-backend
+        else
+          echo "Keeping existing OrbStack machine: paper-backend"
+        fi
+
+  orb:create-frontend:
+    desc: Create the named OrbStack Nginx VM if needed
+    cmds:
+      - |
+        if ! orbctl list --quiet | grep -Fxq paper-frontend; then
+          orbctl create --cpus 1 --memory 1G --disk 16G \
+            --user-data "{{.PROJECT_DIR}}/deploy/orbstack-cloud-init.yaml" \
+            ubuntu:24.04 paper-frontend
+        else
+          echo "Keeping existing OrbStack machine: paper-frontend"
+        fi
+
+  orb:wait:
+    desc: Wait for Ubuntu cloud-init to finish on all three VMs
+    cmds:
+      - |
+        set -eu
+        for machine in paper-db paper-backend paper-frontend; do
+          attempt=0
+          ready=no
+          while [ "$attempt" -lt 120 ]; do
+            if orbctl run --machine "$machine" --user root cloud-init status >/dev/null 2>&1; then
+              ready=yes
+              break
+            fi
+            attempt=$((attempt + 1))
+            sleep 5
+          done
+          if [ "$ready" != yes ]; then
+            echo "cloud-init did not finish on OrbStack machine '$machine'." >&2
+            exit 1
+          fi
+        done
+
+  orb:deploy:
+    desc: Install and start native PostgreSQL, Flask, and Nginx services
+    deps:
+      - orb:wait
+    cmds:
+      - task: orb:deploy-db
+      - task: orb:deploy-backend
+      - task: orb:deploy-frontend
+
+  orb:build-wheel:
+    desc: Build the Python package wheel for VM deployment
+    cmds:
+      - python3 -m pip wheel --no-deps --wheel-dir dist .
+    dir: "{{.PROJECT_DIR}}"
+
+  orb:deploy-db:
+    desc: Install and configure native PostgreSQL on paper-db
+    cmds:
+      - |
+        set -eu
+        : "${DB_PASSWORD:?Export DB_PASSWORD before deploying}"
+        case "$DB_PASSWORD" in
+          *[!A-Za-z0-9_-]*)
+            echo "DB_PASSWORD may contain only letters, numbers, underscores, and hyphens." >&2
+            exit 1
+            ;;
+        esac
+        if [ "${#DB_PASSWORD}" -lt 16 ]; then
+          echo "DB_PASSWORD must be at least 16 characters." >&2
+          exit 1
+        fi
+        backend_ip="$(orbctl run --machine paper-backend hostname -I | awk '{print $1}')"
+        case "$backend_ip" in
+          *[!0-9.]*|'')
+            echo "Could not determine paper-backend's IPv4 address." >&2
+            exit 1
+            ;;
+        esac
+        ORBENV=DB_PASSWORD:BACKEND_IP DB_PASSWORD="$DB_PASSWORD" BACKEND_IP="$backend_ip" \
+          orbctl run --machine paper-db --user root bash -c '
+            set -eu
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql
+            version="$(pg_lsclusters --no-header | awk "NR == 1 {print \$1}")"
+            config="/etc/postgresql/$version/main/postgresql.conf"
+            hba="/etc/postgresql/$version/main/pg_hba.conf"
+            sed -i "s/^#\\?listen_addresses.*/listen_addresses = '\''*'\''/" "$config"
+            rule="host paper_aggregator aggregator $BACKEND_IP/32 scram-sha-256"
+            grep -Fqx "$rule" "$hba" || echo "$rule" >> "$hba"
+            systemctl enable --now postgresql
+            systemctl restart postgresql
+            if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = '\''aggregator'\''" | grep -q 1; then
+              runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "CREATE ROLE aggregator LOGIN PASSWORD '\''$DB_PASSWORD'\''"
+            else
+              runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c "ALTER ROLE aggregator WITH LOGIN PASSWORD '\''$DB_PASSWORD'\''"
+            fi
+            if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = '\''paper_aggregator'\''" | grep -q 1; then
+              runuser -u postgres -- createdb -O aggregator paper_aggregator
+            fi
+          '
+
+  orb:deploy-backend:
+    desc: Install the built wheel and run Flask as a native systemd service
+    deps:
+      - orb:build-wheel
+    cmds:
+      - |
+        set -eu
+        : "${DB_PASSWORD:?Export DB_PASSWORD before deploying}"
+        : "${SECRET_KEY:?Export SECRET_KEY before deploying}"
+        case "$DB_PASSWORD:$SECRET_KEY" in
+          *[!A-Za-z0-9_:-]*)
+            echo "DB_PASSWORD and SECRET_KEY may contain only letters, numbers, underscores, and hyphens." >&2
+            exit 1
+            ;;
+        esac
+        if [ "${#DB_PASSWORD}" -lt 16 ] || [ "${#SECRET_KEY}" -lt 32 ]; then
+          echo "DB_PASSWORD needs 16+ characters and SECRET_KEY needs 32+ characters." >&2
+          exit 1
+        fi
+        provider="${PAPER_PROVIDER:-arxiv}"
+        case "$provider" in
+          *[!A-Za-z0-9_-]*|'')
+            echo "PAPER_PROVIDER may contain only letters, numbers, underscores, and hyphens." >&2
+            exit 1
+            ;;
+        esac
+        db_ip="$(orbctl run --machine paper-db hostname -I | awk '{print $1}')"
+        case "$db_ip" in
+          *[!0-9.]*|'')
+            echo "Could not determine paper-db's IPv4 address." >&2
+            exit 1
+            ;;
+        esac
+        orbctl run --machine paper-backend --user root mkdir -p /opt/paper-aggregator
+        orbctl run --machine paper-backend --user root mkdir -p /tmp/paper-aggregator
+        orbctl run --machine paper-backend --user root cp \
+          "/mnt/mac{{.PROJECT_DIR}}/dist/research_paper_aggregator-0.1.0-py3-none-any.whl" \
+          /mnt/linux/tmp/paper-aggregator/
+        orbctl run --machine paper-backend --user root install \
+          -m 0644 "/mnt/mac{{.PROJECT_DIR}}/deploy/paper-aggregator.service" \
+          /mnt/linux/etc/systemd/system/paper-aggregator.service
+        ORBENV=DB_PASSWORD:SECRET_KEY:DB_HOST:PAPER_PROVIDER \
+          DB_PASSWORD="$DB_PASSWORD" SECRET_KEY="$SECRET_KEY" DB_HOST="$db_ip" \
+          PAPER_PROVIDER="$provider" \
+          orbctl run --machine paper-backend --user root bash -c '
+            set -eu
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv python3-pip libpq-dev
+            id paperapp >/dev/null 2>&1 || useradd --system --home /opt/paper-aggregator --shell /usr/sbin/nologin paperapp
+            install -d -o paperapp -g paperapp /opt/paper-aggregator
+            python3 -m venv /opt/paper-aggregator/.venv
+            /opt/paper-aggregator/.venv/bin/pip install --upgrade pip
+            /opt/paper-aggregator/.venv/bin/pip install --upgrade \
+              "/tmp/paper-aggregator/research_paper_aggregator-0.1.0-py3-none-any.whl[production]"
+            /opt/paper-aggregator/.venv/bin/pip show research-paper-aggregator
+            rm -rf /opt/paper-aggregator/app /opt/paper-aggregator/__pycache__
+            rm -f /opt/paper-aggregator/run.py /opt/paper-aggregator/requirements.txt
+            chown -R paperapp:paperapp /opt/paper-aggregator
+            printf "DATABASE_URL=postgresql+psycopg2://aggregator:%s@%s:5432/paper_aggregator\nSECRET_KEY=%s\nPAPER_PROVIDER=%s\nSESSION_COOKIE_SECURE=false\nPORT=5000\n" \
+              "$DB_PASSWORD" "$DB_HOST" "$SECRET_KEY" "$PAPER_PROVIDER" \
+              > /etc/paper-aggregator.env
+            chown root:paperapp /etc/paper-aggregator.env
+            chmod 0640 /etc/paper-aggregator.env
+            systemctl daemon-reload
+            systemctl enable --now paper-aggregator
+            systemctl restart paper-aggregator
+          '
+
+  orb:deploy-frontend:
+    desc: Install and configure native Nginx as the public entrypoint
+    cmds:
+      - |
+        set -eu
+        backend_ip="$(orbctl run --machine paper-backend hostname -I | awk '{print $1}')"
+        case "$backend_ip" in
+          *[!0-9.]*|'')
+            echo "Could not determine paper-backend's IPv4 address." >&2
+            exit 1
+            ;;
+        esac
+        orbctl run --machine paper-frontend --user root install \
+          -m 0644 "/mnt/mac{{.PROJECT_DIR}}/deploy/nginx.conf.template" \
+          /mnt/linux/tmp/paper-aggregator-nginx.conf
+        ORBENV=BACKEND_IP BACKEND_IP="$backend_ip" \
+          orbctl run --machine paper-frontend --user root bash -c '
+            set -eu
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y nginx
+            sed "s/BACKEND_HOST/$BACKEND_IP/g" /tmp/paper-aggregator-nginx.conf \
+              > /etc/nginx/sites-available/default
+            nginx -t
+            systemctl enable --now nginx
+            systemctl restart nginx
+          '
+        attempt=0
+        while [ "$attempt" -lt 30 ]; do
+          if orbctl run --machine paper-frontend curl --fail --silent http://127.0.0.1/ >/dev/null; then
+            echo "Frontend entrypoint: http://paper-frontend.orb.local/"
+            exit 0
+          fi
+          attempt=$((attempt + 1))
+          sleep 2
+        done
+        echo "Nginx frontend failed its local HTTP health check." >&2
+        exit 1
+
+  orb:status:
+    desc: Show OrbStack VM and native systemd service status
+    cmds:
+      - orbctl list
+      - |
+        for machine in paper-db paper-backend paper-frontend; do
+          if orbctl list --quiet | grep -Fxq "$machine"; then
+            orbctl info "$machine"
+          fi
+        done
+      - |
+        for item in "paper-db postgresql" "paper-backend paper-aggregator" "paper-frontend nginx"; do
+          set -- $item
+          if orbctl list --quiet | grep -Fxq "$1"; then
+            echo "$1: $(orbctl run --machine "$1" --user root systemctl is-active "$2" 2>/dev/null || true)"
+          fi
+        done
+
+  orb:down:
+    desc: Delete only the three named OrbStack VMs (requires CONFIRM_DESTROY=yes)
+    cmds:
+      - |
+        set -eu
+        if [ "${CONFIRM_DESTROY:-}" != yes ]; then
+          echo "Set CONFIRM_DESTROY=yes to delete only the three paper-aggregator OrbStack VMs." >&2
+          exit 1
+        fi
+        for machine in paper-db paper-backend paper-frontend; do
+          if orbctl list --quiet | grep -Fxq "$machine"; then
+            orbctl delete --force "$machine"
+          fi
+        done
+
+  gcp:init:
+    desc: Initialize the GCP Terraform workspace
+    cmds:
+      - terraform -chdir=terraform init
+
+  gcp:validate:
+    desc: Validate the GCP Terraform configuration without provisioning
+    cmds:
+      - terraform -chdir=terraform validate
+
+  gcp:plan:
+    desc: Preview the three-VM GCP deployment (set TF_VAR_* inputs)
+    cmds:
+      - terraform -chdir=terraform plan
+
+  gcp:apply:
+    desc: Provision the three GCP VMs (set TF_VAR_* inputs)
+    cmds:
+      - terraform -chdir=terraform apply
+
+  gcp:destroy:
+    desc: Destroy the GCP resources managed by this Terraform state
+    cmds:
+      - terraform -chdir=terraform destroy

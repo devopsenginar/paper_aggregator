@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f2">
+    <title>Your profile — Fieldnotes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='profile.js') }}" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Fieldnotes home">
+          <span class="brand-mark" aria-hidden="true">f.</span>
+          <span>fieldnotes<span class="brand-period">.</span></span>
+        </a>
+        <div class="topbar-right">
+          <a class="docs-link" href="/">Paper search <span aria-hidden="true">↗</span></a>
+          <span class="header-account">
+            <span class="header-avatar">{{ user.username[:1]|upper }}</span>
+            <span class="header-username">{{ user.username }}</span>
+          </span>
+          <button id="logout-button" class="header-logout" type="button">Log out <span aria-hidden="true">↗</span></button>
+        </div>
+      </header>
+
+      <main>
+        <section class="profile-heading">
+          <p class="eyebrow"><span class="eyebrow-line"></span> YOUR SPACE</p>
+          <h1>Profile & preferences<span>.</span></h1>
+          <p class="hero-description">Manage your account details and choose the research topics you follow.</p>
+        </section>
+        <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+        <section class="profile-layout" data-user-id="{{ user.id }}">
+          <div class="profile-main">
+            <section class="panel profile-card">
+              <div class="profile-card-heading">
+                <span class="profile-card-icon" aria-hidden="true">◉</span>
+                <div>
+                  <p class="section-kicker">ACCOUNT</p>
+                  <h2>Account details</h2>
+                </div>
+              </div>
+              <div class="profile-details">
+                <div class="profile-detail-row">
+                  <span class="detail-label">Username</span>
+                  <strong>{{ user.username }}</strong>
+                </div>
+                <form id="email-form" class="email-form">
+                  <label for="account-email">Email address</label>
+                  <div class="email-edit-row">
+                    <input id="account-email" name="email" type="email" autocomplete="email" maxlength="254" value="{{ user.email or '' }}" placeholder="you@example.com" required>
+                    <button class="button button-quiet" type="submit">Save email</button>
+                  </div>
+                </form>
+                <div class="profile-detail-row">
+                  <span class="detail-label">Account ID</span>
+                  <strong>#{{ user.id }}</strong>
+                </div>
+                <div class="profile-detail-row">
+                  <span class="detail-label">Member since</span>
+                  <strong>{{ user.created_at.strftime("%B %Y") }}</strong>
+                </div>
+              </div>
+            </section>
+
+            <section class="panel profile-card">
+              <div class="profile-card-heading">
+                <span class="profile-card-icon" aria-hidden="true">⌑</span>
+                <div>
+                  <p class="section-kicker">SECURITY</p>
+                  <h2>Change password</h2>
+                </div>
+              </div>
+              <p class="panel-intro">Choose a new password with at least 8 characters.</p>
+              <form id="password-form" class="password-form">
+                <div class="password-field password-field--full">
+                  <label for="current-password">Current password</label>
+                  <input id="current-password" name="current_password" type="password" autocomplete="current-password" required>
+                </div>
+                <div class="password-field">
+                  <label for="new-password">New password</label>
+                  <input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+                </div>
+                <div class="password-field">
+                  <label for="confirm-password">Confirm new password</label>
+                  <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+                </div>
+                <button class="button button-primary password-submit" type="submit">Update password <span aria-hidden="true">→</span></button>
+              </form>
+            </section>
+          </div>
+
+          <aside class="panel profile-card topics-manager">
+            <div class="profile-card-heading">
+              <span class="profile-card-icon" aria-hidden="true">✳</span>
+              <div>
+                <p class="section-kicker">PERSONALIZE YOUR FEED</p>
+                <h2>Followed topics</h2>
+              </div>
+            </div>
+            <p class="panel-intro">Choose categories to follow. You can search any available topic on the paper page.</p>
+            <form id="topic-form" class="profile-topic-form">
+              <label for="topic-select">Add a topic</label>
+              <div class="inline-form">
+                <select id="topic-select" required>
+                  <option value="">Loading topics…</option>
+                </select>
+                <button class="button button-dark" type="submit">Add <span aria-hidden="true">+</span></button>
+              </div>
+            </form>
+            <div class="topic-list-heading">
+              <span>Your list</span>
+              <span id="topic-count" class="topic-count">0</span>
+            </div>
+            <div id="topic-list" class="topic-list">
+              <p class="empty-inline">Loading your topics…</p>
+            </div>
+            <a class="back-to-search" href="/">Back to paper search <span aria-hidden="true">→</span></a>
+          </aside>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true">f.</span><span>fieldnotes<span class="brand-period">.</span></span></a>
+        <span>Research, gathered thoughtfully.</span>
+        <a href="/redoc" target="_blank" rel="noreferrer">About this API <span aria-hidden="true">↗</span></a>
+      </footer>
+    </div>
+  </body>
+</html>

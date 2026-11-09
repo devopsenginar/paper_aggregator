@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql
+
+version="$(pg_lsclusters --no-header | awk 'NR == 1 {print $1}')"
+config="/etc/postgresql/$version/main/postgresql.conf"
+hba="/etc/postgresql/$version/main/pg_hba.conf"
+sed -i "s/^#\?listen_addresses.*/listen_addresses = '*'/" "$config"
+rule="host paper_aggregator aggregator 10.0.0.0/8 scram-sha-256"
+grep -Fqx "$rule" "$hba" || echo "$rule" >> "$hba"
+
+systemctl enable --now postgresql
+systemctl restart postgresql
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -c \
+  "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'aggregator') THEN CREATE ROLE aggregator LOGIN PASSWORD '${db_password}'; ELSE ALTER ROLE aggregator WITH LOGIN PASSWORD '${db_password}'; END IF; END \$\$;"
+if ! runuser -u postgres -- psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'paper_aggregator'" | grep -q 1; then
+  runuser -u postgres -- createdb -O aggregator paper_aggregator
+fi
