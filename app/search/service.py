@@ -29,23 +29,40 @@ class SearchService:
         self.jobs, self.ready = {}, {}
         self.hits = self.requests = 0
         self.cooldowns = {}
+        if url := os.getenv("REDIS_URL"):
+            from app.search.coordination import Cooldowns
+            self.cooldowns = Cooldowns(url)
         self.latencies = deque(maxlen=1000)
 
     async def start(self, query: SearchQuery, owner: int):
-        signature = "catalogs-v2:" + ",".join(p.name for p in self.providers) + query.model_dump_json()
-        key = hashlib.sha256(signature.encode()).hexdigest()
+        key = self.cache_key(query)
         state = self.store.cached(key, owner)
         if state:
             return state, True
         if len(self.jobs) >= 8:
             raise RuntimeError("Search queue is full; retry shortly")
-        state = {"id": uuid.uuid4().hex, "owner": owner, "key": key,
+        state = self.new_state(query, owner, key)
+        self.store.save(state, self.ttl)
+        self.launch(state, self.initial_targets(query))
+        await self.ready[state["id"]].wait()
+        # Let nearby provider responses join RRF before the first visible prefix freezes.
+        if task := self.jobs.get(state["id"]):
+            await asyncio.wait({task}, timeout=.5)
+        return self.store.load(state["id"], owner), False
+
+    def cache_key(self, query):
+        signature = "catalogs-v2:" + ",".join(p.name for p in self.providers) + query.model_dump_json()
+        return hashlib.sha256(signature.encode()).hexdigest()
+
+    def new_state(self, query, owner, key):
+        return {"id": uuid.uuid4().hex, "owner": owner, "key": key,
                  "query": query.model_dump(mode="json"), "lists": {}, "papers": [],
                  "cursors": {p.name: 0 for p in self.providers}, "errors": {}, "loading": True,
                  "api_calls": 0, "retrieval_ms": 0, "frozen": 0, "created_at": time.time(),
                  "provider_status": {p.name: "loading" for p in self.providers}, "provider_skipped": {},
                  "stale": False, "initial_complete": False}
-        self.store.save(state, self.ttl)
+
+    def initial_targets(self, query):
         targets = dict(self.initial)
         if query.sort != "relevance" and "semantic_scholar" in targets:
             targets["semantic_scholar"] = 1000  # bulk API has fixed batches, no limit parameter
@@ -53,12 +70,15 @@ class SearchService:
         for name in targets:
             targets[name] = min(targets[name], remaining)
             remaining -= targets[name]
-        self.launch(state, targets)
-        await self.ready[state["id"]].wait()
-        # Let nearby provider responses join RRF before the first visible prefix freezes.
+        return targets
+
+    def is_running(self, sid):
+        return sid in self.jobs
+
+    async def wait_complete(self, state):
         if task := self.jobs.get(state["id"]):
-            await asyncio.wait({task}, timeout=.5)
-        return self.store.load(state["id"], owner), False
+            await task
+        return self.store.load(state["id"], state["owner"])
 
     def launch(self, state, targets):
         sid = state["id"]
@@ -111,14 +131,15 @@ class SearchService:
                 finally:
                     state["api_calls"] += counter[0]
             state["provider_status"][name] = "error" if name in state["errors"] else "ok" if rows else "empty"
-            ranked = fuse({n: [Paper(**p) for p in ps] for n, ps in state["lists"].items()}, query)
-            latest = self.store.load(state["id"], state["owner"])
-            state["frozen"] = max(state["frozen"], latest.get("frozen", 0) if latest else 0)
-            previous = latest["papers"] if latest else state["papers"]
-            ordered = stable_order([Paper(**p) for p in previous[:state["frozen"]]], ranked)
-            state["papers"] = [p.model_dump(mode="json") for p in ordered]
-            state["retrieval_ms"] = round((time.perf_counter() - started) * 1000, 2)
-            self.store.save(state, self.ttl)
+            with self.store.session_lock(state["id"]):
+                ranked = fuse({n: [Paper(**p) for p in ps] for n, ps in state["lists"].items()}, query)
+                latest = self.store.load(state["id"], state["owner"])
+                state["frozen"] = max(state["frozen"], latest.get("frozen", 0) if latest else 0)
+                previous = latest["papers"] if latest else state["papers"]
+                ordered = stable_order([Paper(**p) for p in previous[:state["frozen"]]], ranked)
+                state["papers"] = [p.model_dump(mode="json") for p in ordered]
+                state["retrieval_ms"] = round((time.perf_counter() - started) * 1000, 2)
+                self.store.save(state, self.ttl)
             if state["papers"]:
                 self.ready[state["id"]].set()
         try:
@@ -132,16 +153,17 @@ class SearchService:
                     state["papers"], state["lists"] = old["papers"], old["lists"]
                     state["stale"], state["data_created_at"] = True, old.get("data_created_at", old["created_at"])
                     state["cursors"] = {name: None for name in state["cursors"]}
-            latest = self.store.load(state["id"], state["owner"])
-            state["frozen"] = max(state["frozen"], latest.get("frozen", 0) if latest else 0)
-            state["loading"] = False
-            state["initial_complete"] = True
-            state["retrieval_ms"] = round((time.perf_counter() - started) * 1000, 2)
-            self.store.save(state, self.ttl if any(state["lists"].values()) and not state["stale"] else min(60, self.ttl))
+            with self.store.session_lock(state["id"]):
+                latest = self.store.load(state["id"], state["owner"])
+                state["frozen"] = max(state["frozen"], latest.get("frozen", 0) if latest else 0)
+                state["loading"] = False
+                state["initial_complete"] = True
+                state["retrieval_ms"] = round((time.perf_counter() - started) * 1000, 2)
+                self.store.save(state, self.ttl if any(state["lists"].values()) and not state["stale"] else min(60, self.ttl))
             self.ready[state["id"]].set()
 
     def expand(self, state):
-        if state["id"] in self.jobs:
+        if self.is_running(state["id"]):
             return
         if state.get("stale"):
             return
@@ -177,7 +199,7 @@ class SearchService:
         log.info("search session=%s cache_hit=%s api_calls=%s elapsed_ms=%s", state["id"], cache_hit, state["api_calls"], elapsed)
         return {"session_id": state["id"], "papers": state["papers"][offset:offset + page_size],
                 "page": page, "page_size": page_size, "total": total, "candidates": candidates,
-                "loading": state["loading"] and state["id"] in self.jobs,
+                "loading": state["loading"] and self.is_running(state["id"]),
                 "has_more": offset + page_size < total,
                 "can_expand": candidates < self.max_candidates and any(c is not None for c in state["cursors"].values()),
                 "provider_errors": state["errors"], "cache_hit": cache_hit,

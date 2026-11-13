@@ -1,4 +1,5 @@
 .env
+.env.*
 .venv
 __pycache__
 *.py[cod]
@@ -7,3 +8,8 @@ __pycache__
 terraform/.terraform
 terraform/*.tfstate
 terraform/*.tfstate.*
+instance
+artifacts
+.memory
+evaluation
+*.egg-info

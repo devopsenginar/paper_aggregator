@@ -1,20 +1,157 @@
+name: paper-aggregator
+
+x-app: &app
+  image: paper-aggregator:local
+  build:
+    context: .
+    network: ${BUILD_NETWORK:-default}
+  init: true
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+    - path: .env.docker
+      required: true
+  environment: &app-env
+    DATABASE_URL: postgresql+psycopg2://aggregator:${POSTGRES_PASSWORD:?Run python3 tools/docker_env.py}@postgres:5432/paper_aggregator
+    SEARCH_DATABASE_URL: postgresql://aggregator:${POSTGRES_PASSWORD}@postgres:5432/paper_aggregator
+    REDIS_URL: redis://redis:6379/0
+    INITIALIZE_DATABASE: "false"
+  depends_on: &app-deps
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  stop_grace_period: 45s
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-http-health: &http-health
+  test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/ready', timeout=4)"]
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 20s
+
 services:
-  web:
-    build: .
+  gateway:
+    image: nginx:1.28-alpine
     restart: unless-stopped
-    env_file: .env
-    environment:
-      DATABASE_URL: sqlite:////data/accounts.sqlite
-      SEARCH_DB_PATH: /data/search.sqlite
     ports:
-      - "${APP_PORT:-5100}:5000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-5100}:80"
     volumes:
-      - paper_data:/data
+      - ./deploy/docker-nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/api/health', timeout=3)"]
+      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1/ready]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      NOTIFICATION_SERVICE_URL: http://notifications:5000
+    deploy:
+      replicas: 2
+    healthcheck: *http-health
+
+  search-worker:
+    <<: *app
+    command: [python, -m, app.worker]
+    deploy:
+      replicas: 2
+    healthcheck:
+      test: [CMD, python, -m, app.worker_health]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+
+  notifications:
+    <<: *app
+    # Keep one sender: the existing delivery lock is process-local.
+    deploy:
+      replicas: 1
+    healthcheck: *http-health
+
+  scheduler:
+    <<: *app
+    command: [python, -m, app.scheduler]
+    environment:
+      <<: *app-env
+      NOTIFICATION_SERVICE_URL: http://notifications:5000
+    depends_on:
+      <<: *app-deps
+      notifications:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import os,time; assert time.time()-os.stat('/tmp/scheduler-heartbeat').st_mtime < 2100"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 30s
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: [python, -m, app.manage]
+    environment:
+      <<: *app-env
+      INITIALIZE_DATABASE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ./instance
+        target: /seed
+        read_only: true
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aggregator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: paper_aggregator
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U aggregator -d paper_aggregator"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, "yes", --maxmemory, 256mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
 volumes:
-  paper_data:
+  postgres_data:
+  redis_data:
+
+networks:
+  default:
+    driver_opts:
+      com.docker.network.bridge.name: br-paperagg

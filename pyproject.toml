@@ -28,6 +28,11 @@ production = [
 dev = [
     "pytest>=8.0,<9.0",
 ]
+distributed = [
+    "psycopg2-binary>=2.9,<3.0",
+    "redis>=5.0,<7.0",
+    "rq>=2.6,<3.0",
+]
 
 [project.scripts]
 paper-aggregator = "app.cli:main"

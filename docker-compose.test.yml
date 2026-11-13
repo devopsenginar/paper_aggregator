@@ -1,0 +1,16 @@
+services:
+  tests:
+    image: paper-aggregator:test
+    build:
+      context: .
+      target: test
+      network: ${BUILD_NETWORK:-default}
+    profiles: [test]
+    environment:
+      DISTRIBUTED_TEST_DATABASE_URL: postgresql://aggregator:${POSTGRES_PASSWORD}@postgres:5432/paper_aggregator_test
+      DISTRIBUTED_TEST_REDIS_URL: redis://redis:6379/15
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

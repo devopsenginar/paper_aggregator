@@ -18,3 +18,4 @@ instance/*
 *.sqlite-shm
 *.sqlite-journal
 evaluation/runs/
+backups/

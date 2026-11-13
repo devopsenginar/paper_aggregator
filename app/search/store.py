@@ -4,10 +4,21 @@ import os
 import sqlite3
 import time
 from contextlib import contextmanager
+from contextlib import nullcontext
 from pathlib import Path
 
 
 class Store:
+    def session_lock(self, sid):
+        return nullcontext()
+
+    def ping(self):
+        with self.connect() as db:
+            db.execute("SELECT 1")
+
+    def close(self):
+        pass
+
     def __init__(self, path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.path = str(path)
@@ -75,3 +86,10 @@ class Store:
                 return False
             db.execute("INSERT OR REPLACE INTO provider_usage VALUES(?,?,?)", (provider, day, count + 1))
         return True
+
+
+def create_store(default_path=None):
+    if url := os.getenv("SEARCH_DATABASE_URL"):
+        from app.search.postgres import PostgresStore
+        return PostgresStore(url, initialize=os.getenv("INITIALIZE_DATABASE", "true").lower() == "true")
+    return Store(os.getenv("SEARCH_DB_PATH", default_path or "instance/search.sqlite"))

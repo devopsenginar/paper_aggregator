@@ -13,6 +13,7 @@ from itsdangerous import BadSignature
 from pydantic import BaseModel, Field, field_validator
 from marshmallow import ValidationError
 from marshmallow.validate import Email
+from sqlalchemy import text
 from starlette.middleware.wsgi import WSGIMiddleware
 
 from app import create_app
@@ -21,7 +22,7 @@ from app.models import Tag, User, ensure_user_email_schema, seed_tags
 from app.notifications import Notifications
 from app.search.providers import configured_providers
 from app.search.service import SearchService
-from app.search.store import Store
+from app.search.store import create_store
 from app.search.types import SearchQuery
 
 
@@ -43,6 +44,11 @@ class SavedSearch(BaseModel):
         return value
 
 
+class InitialDigest(BaseModel):
+    sid: str
+    owner: int
+
+
 def create_api(test_config=None, transport=None):
     legacy = create_app(test_config)
     def email_for_user(uid):
@@ -52,20 +58,30 @@ def create_api(test_config=None, transport=None):
 
     @asynccontextmanager
     async def lifespan(api):
-        with legacy.app_context():
-            db.create_all()
-            ensure_user_email_schema()
-            seed_tags()
-        store = Store(os.getenv("SEARCH_DB_PATH", str(Path(legacy.instance_path) / "search.sqlite")))
+        if os.getenv("INITIALIZE_DATABASE", "true").lower() == "true":
+            with legacy.app_context():
+                db.create_all()
+                ensure_user_email_schema()
+                seed_tags()
+        store = create_store(str(Path(legacy.instance_path) / "search.sqlite"))
         async with httpx.AsyncClient(timeout=httpx.Timeout(12, connect=4), limits=httpx.Limits(max_connections=6, max_keepalive_connections=4),
                 headers={"User-Agent": os.getenv("PROVIDER_USER_AGENT", "PaperAggregator/0.2 (research MVP)")}, transport=transport) as client:
-            service = SearchService(store, configured_providers(client, store))
+            service_type = SearchService
+            if os.getenv("REDIS_URL"):
+                from app.search.distributed import QueuedSearchService
+                service_type = QueuedSearchService
+            service = service_type(store, configured_providers(client, store))
             api.state.search = service
-            api.state.notifications = Notifications(store, service, client, email_for_user)
+            notification_type = Notifications
+            if os.getenv("NOTIFICATION_SERVICE_URL"):
+                from app.notification_client import RemoteNotifications
+                notification_type = RemoteNotifications
+            api.state.notifications = notification_type(store, service, client, email_for_user)
             try:
                 yield
             finally:
                 await service.close()
+                store.close()
 
     api = FastAPI(title="Research Paper Search", version="0.2.0", lifespan=lifespan)
     api.state.legacy = legacy
@@ -178,6 +194,22 @@ def create_api(test_config=None, transport=None):
     @api.post("/internal/notifications", dependencies=[Depends(internal)])
     async def notifications():
         return await api.state.notifications.run()
+
+    @api.post("/internal/notifications/initial", dependencies=[Depends(internal)])
+    async def initial_notification(payload: InitialDigest):
+        return await api.state.notifications.initial_digest(payload.sid, payload.owner)
+
+    @api.get("/ready")
+    def ready():
+        try:
+            api.state.search.store.ping()
+            if os.getenv("REDIS_URL"):
+                api.state.search.redis.ping()
+            with legacy.app_context():
+                db.session.execute(text("SELECT 1"))
+        except Exception as exc:
+            raise HTTPException(503, "A required data service is unavailable") from exc
+        return {"status": "ready", "instance": os.getenv("HOSTNAME", "local")}
 
     @api.get("/internal/metrics", dependencies=[Depends(internal)])
     def metrics():

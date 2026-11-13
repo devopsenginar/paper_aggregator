@@ -37,6 +37,8 @@ class Transport:
                 if self.before_request:
                     self.before_request()
                 self.calls += 1
+                if hasattr(self.lock, "record"):
+                    await self.lock.record("calls")
                 counter = request_calls.get()
                 if counter is not None:
                     counter[0] += 1
@@ -57,6 +59,8 @@ class Transport:
                         response.raise_for_status()
                     response.raise_for_status()
                     self.successes += 1
+                    if hasattr(self.lock, "record"):
+                        await self.lock.record("successes")
                     return response
                 except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
                     self.next_request = max(self.next_request, time.monotonic() + self.interval)
@@ -182,4 +186,9 @@ def configured_providers(client, store):
     names = list(dict.fromkeys(n.strip() for n in names if n.strip()))
     if not names or any(n not in factories for n in names):
         raise ValueError("SEARCH_PROVIDERS must name supported search providers")
-    return [factories[name](client) for name in names]
+    providers = [factories[name](client) for name in names]
+    if url := os.getenv("REDIS_URL"):
+        from app.search.coordination import ProviderLock
+        for provider in providers:
+            provider.http.lock = ProviderLock(url, provider.name, provider.http)
+    return providers

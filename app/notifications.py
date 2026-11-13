@@ -28,6 +28,10 @@ class Notifications:
                 "SELECT id,name,query,email,enabled,consent_at,last_check FROM subscriptions WHERE owner=? ORDER BY rowid DESC", (owner,))]
 
     def save(self, owner, name, query, consent=False, email=None):
+        with self.store.session_lock(f"subscriptions-owner-{owner}"):
+            return self._save(owner, name, query, consent, email)
+
+    def _save(self, owner, name, query, consent=False, email=None):
         sid, token, account_email = secrets.token_hex(16), secrets.token_urlsafe(32), self.email_for_user(owner)
         email = email.strip().lower() if email else account_email
         with self.store.connect() as db:
@@ -58,9 +62,7 @@ class Notifications:
             query = SearchQuery(**json.loads(row["query"]))
             try:
                 state, _ = await self.service.start(query, owner)
-                if task := self.service.jobs.get(state["id"]):
-                    await task
-                state = self.store.load(state["id"], owner)
+                state = await self.service.wait_complete(state)
             except RuntimeError:
                 return {"sent": False, "reason": "sources_unavailable"}
             if not state or state.get("stale"):
@@ -176,9 +178,7 @@ class Notifications:
                 if query.date_to and query.date_from > query.date_to:
                     continue
                 state, _ = await self.service.start(query, row["owner"])
-                if state["id"] in self.service.jobs:
-                    await self.service.jobs[state["id"]]
-                state = self.store.load(state["id"], row["owner"])
+                state = await self.service.wait_complete(state)
                 if state.get("stale"):
                     continue  # outage cache is useful for browsing, never for a new-paper digest
                 def unseen(snapshot):
@@ -202,11 +202,9 @@ class Notifications:
                 while len(selected) < 20 and not state["errors"] and any(c is not None for c in state["cursors"].values()):
                     before = sum(len(ps) for ps in state["lists"].values())
                     self.service.expand(state)
-                    task = self.service.jobs.get(state["id"])
-                    if not task:
+                    if not self.service.is_running(state["id"]):
                         break
-                    await task
-                    state = self.store.load(state["id"], row["owner"])
+                    state = await self.service.wait_complete(state)
                     selected, paper_keys = unseen(state)
                     if sum(len(ps) for ps in state["lists"].values()) == before:
                         break

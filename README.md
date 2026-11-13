@@ -1,5 +1,23 @@
 # Paper Aggregator
 
+## Docker ile çok servisli kurulum
+
+Yeni Docker dağıtımı: Nginx + 2 API replica + 2 arama worker'ı + bildirim
+servisi + scheduler + PostgreSQL + Redis. Hesaplar ve arama durumu paylaşılır;
+sağlayıcı pacing/kotaları worker'lar arasında koordine edilir.
+
+```sh
+python3 tools/docker_env.py
+docker compose --env-file .env.docker up -d --build --wait
+```
+
+http://localhost:5100 · mevcut SQLite başlangıç verisi PostgreSQL'e bir kez
+aktarılır, kaynak dosyalar korunur. Bildirim gönderimi varsayılan kapalıdır.
+Ölçekleme, test, kalıcı veri ve bu makinenin firewall ayarları:
+[Docker dağıtım rehberi](deploy/DOCKER.md).
+
+Aşağıdaki tek süreç/SQLite açıklamaları Docker dışındaki yerel çalışma içindir.
+
 Düşük kaynaklı tek **FastAPI** servisi: async arXiv + OpenAlex + Crossref araması,
 SQLite cache ve isteğe bağlı araştırma bildirimleri. Mevcut Flask hesap,
 profil, konu takibi ve HTML arayüzü aynı servis içinde korunur. LLM, embedding,
@@ -21,8 +39,8 @@ python run.py
 http://localhost:5000 · yeni API: `/docs` · hesap API'si: `/swagger-ui`.
 Veritabanları başlangıçta oluşturulur. Alternatif: `paper-aggregator run --port 5000`
 veya `uvicorn app.asgi:create_api --factory --workers 1 --port 5000 --no-access-log`.
-Docker: `.env` hazırlandıktan sonra `docker compose up --build -d`; arayüz
-http://localhost:5100, kalıcı SQLite dosyaları `paper_data` volume'ündedir.
+Docker için yukarıdaki çok servisli kurulum ve `--env-file .env.docker` kullanılır;
+kalıcı veri PostgreSQL/Redis named volume'lerinde tutulur.
 Mevcut PostgreSQL hesabını kullanmak için `pip install '.[production]'` ve eski
 `DATABASE_URL` kullanılabilir; mevcut hesap verisi otomatik olarak SQLite'a taşınmaz.
 
@@ -246,8 +264,8 @@ Gerçek `.env` dosyası ve API anahtarları Git'te bulunmaz; ekip bunları ayrı
 özel kanaldan alıp kendi yerel `.env` dosyasına ekler.
 
 Dalı ilk kez klonlayan/checkout yapan geliştirici yerel Python kurulumu ile aynı
-başlangıç verisini kullanır. Docker'ın mevcut named volume'ü ayrı veridir;
-gerekirse bu iki dosyanın yedeğini boş volume'e ayrıca taşıyın. SQLite WAL/SHM
+başlangıç verisini kullanır. Yeni Docker kurulumu bu snapshot'ları boş PostgreSQL
+volume'üne bir kez aktarır; mevcut volume tekrar içe aktarılmaz. SQLite WAL/SHM
 ve journal dosyaları paylaşılmaz; snapshot SQLite backup API ile oluşturulur.
 
 **Git canlı veritabanı eşitlemesi yapmaz.** Her geliştiricinin sonradan yaptığı
