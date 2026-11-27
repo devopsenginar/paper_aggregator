@@ -19,3 +19,4 @@ instance/*
 *.sqlite-journal
 evaluation/runs/
 backups/
+deploy/kubernetes/*.local.yaml

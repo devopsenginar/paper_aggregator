@@ -1,0 +1,87 @@
+# Fresh database initialization, or no-op when a restored database already has the bootstrap marker. No local SQLite files are mounted.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: paper-aggregator
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: wait-for-databases
+        image: paper-aggregator/app:placeholder
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - /bootstrap/wait-for-database.py
+        - --database-only
+        envFrom:
+        - configMapRef:
+            name: paper-aggregator-config
+        - secretRef:
+            name: paper-aggregator-secrets
+        volumeMounts:
+        - name: bootstrap
+          mountPath: /bootstrap
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      containers:
+      - name: migrate
+        image: paper-aggregator/app:placeholder
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -m
+        - app.manage
+        envFrom:
+        - configMapRef:
+            name: paper-aggregator-config
+        - secretRef:
+            name: paper-aggregator-secrets
+        env:
+        - name: INITIALIZE_DATABASE
+          value: 'true'
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: '1'
+            memory: 512Mi
+      volumes:
+      - name: bootstrap
+        configMap:
+          name: paper-aggregator-bootstrap

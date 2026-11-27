@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paper-aggregator-bootstrap
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: paper-aggregator-bootstrap
+data:
+  wait-for-database.py: |
+    """Wait for dependencies; app pods also require the completed bootstrap marker."""
+    import os
+    import sys
+    import time
+    import psycopg2
+    from redis import Redis
+
+    require_schema = "--database-only" not in sys.argv
+    for attempt in range(120):
+        try:
+            with psycopg2.connect(os.environ["SEARCH_DATABASE_URL"], connect_timeout=3) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1 FROM deployment_bootstrap WHERE id=1" if require_schema else "SELECT 1")
+                    if cursor.fetchone() is None:
+                        raise RuntimeError("Bootstrap has not completed")
+            redis = Redis.from_url(os.environ["REDIS_URL"], socket_connect_timeout=3, socket_timeout=3)
+            try:
+                redis.ping()
+            finally:
+                redis.close()
+            print("Dependencies are ready.", flush=True)
+            break
+        except Exception:
+            if attempt == 119:
+                raise SystemExit("Dependencies/bootstrap did not become ready; inspect the migrate Job and database pods.")
+            time.sleep(3)

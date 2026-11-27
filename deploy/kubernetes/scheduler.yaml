@@ -1,0 +1,119 @@
+# Keep one scheduler; the sender retains its existing per-subscription cadence.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: scheduler
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: paper-aggregator
+      app.kubernetes.io/component: scheduler
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: paper-aggregator
+        app.kubernetes.io/component: scheduler
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      - name: wait-for-schema
+        image: paper-aggregator/app:placeholder
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - /bootstrap/wait-for-database.py
+        envFrom:
+        - configMapRef:
+            name: paper-aggregator-config
+        - secretRef:
+            name: paper-aggregator-secrets
+        volumeMounts:
+        - name: bootstrap
+          mountPath: /bootstrap
+          readOnly: true
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+      containers:
+      - name: scheduler
+        image: paper-aggregator/app:placeholder
+        imagePullPolicy: IfNotPresent
+        command:
+        - python
+        - -m
+        - app.scheduler
+        envFrom:
+        - configMapRef:
+            name: paper-aggregator-config
+        - secretRef:
+            name: paper-aggregator-secrets
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        env:
+        - name: NOTIFICATION_SERVICE_URL
+          value: http://notifications:5000
+        startupProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os,time; assert time.time()-os.stat('/tmp/scheduler-heartbeat').st_mtime < 2100
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 65
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os,time; assert time.time()-os.stat('/tmp/scheduler-heartbeat').st_mtime < 2100
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - import os,time; assert time.time()-os.stat('/tmp/scheduler-heartbeat').st_mtime < 2100
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 3
+      volumes:
+      - name: bootstrap
+        configMap:
+          name: paper-aggregator-bootstrap

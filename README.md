@@ -16,6 +16,10 @@ aktarılır, kaynak dosyalar korunur. Bildirim gönderimi varsayılan kapalıdı
 Ölçekleme, test, kalıcı veri ve bu makinenin firewall ayarları:
 [Docker dağıtım rehberi](deploy/DOCKER.md).
 
+Kubernetes manifestleri ve kurulum/ölçekleme adımları:
+[Kubernetes rehberi](deploy/kubernetes/README.md). Docker Hub image adı/tag'i
+`deploy/kubernetes/kustomization.yaml` içinde tek yerden doldurulur.
+
 Aşağıdaki tek süreç/SQLite açıklamaları Docker dışındaki yerel çalışma içindir.
 
 Düşük kaynaklı tek **FastAPI** servisi: async arXiv + OpenAlex + Crossref araması,

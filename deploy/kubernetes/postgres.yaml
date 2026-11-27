@@ -1,0 +1,103 @@
+# Uses the cluster default StorageClass. Set volumeClaimTemplates[].spec.storageClassName if required. Keep replicas=1.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: postgres
+spec:
+  selector:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: postgres
+  ports:
+  - name: tcp
+    port: 5432
+    targetPort: tcp
+  clusterIP: None
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: paper-aggregator
+      app.kubernetes.io/component: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: paper-aggregator
+        app.kubernetes.io/component: postgres
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+      - name: postgres
+        image: postgres:17-alpine
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: tcp
+          containerPort: 5432
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        env:
+        - name: POSTGRES_USER
+          value: aggregator
+        - name: POSTGRES_DB
+          value: paper_aggregator
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: paper-aggregator-secrets
+              key: POSTGRES_PASSWORD
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        startupProbe:
+          exec:
+            command: &id001
+            - pg_isready
+            - -U
+            - aggregator
+            - -d
+            - paper_aggregator
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 60
+        readinessProbe:
+          exec:
+            command: *id001
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          exec:
+            command: *id001
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 6
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi

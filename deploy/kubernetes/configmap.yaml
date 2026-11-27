@@ -1,0 +1,40 @@
+# Edit the public URL, contact, provider and email settings before deployment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: paper-aggregator-config
+  namespace: paper-aggregator
+  labels:
+    app.kubernetes.io/part-of: paper-aggregator
+    app.kubernetes.io/component: paper-aggregator-config
+data:
+  INITIALIZE_DATABASE: 'false'
+  REDIS_URL: redis://redis:6379/0
+  SESSION_COOKIE_SECURE: 'false'
+  PUBLIC_BASE_URL: http://localhost:5101
+  SEARCH_PROVIDERS: arxiv,openalex,crossref
+  SEARCH_CACHE_TTL: '1200'
+  MAX_CACHE_SESSIONS: '200'
+  MAX_CANDIDATES: '3000'
+  ARXIV_CANDIDATES: '200'
+  OPENALEX_CANDIDATES: '100'
+  CROSSREF_CANDIDATES: '100'
+  S2_CANDIDATES: '100'
+  SEARCH_QUEUE_LIMIT: '8'
+  SEARCH_FIRST_RESULT_TIMEOUT: '8'
+  SEARCH_DB_POOL_SIZE: '5'
+  ARXIV_INTERVAL: '3'
+  OPENALEX_INTERVAL: '1'
+  CROSSREF_INTERVAL: '0.5'
+  S2_RPS: '1'
+  OPENALEX_DAILY_REQUEST_LIMIT: '500'
+  PROVIDER_USER_AGENT: 'PaperAggregator/0.2 (contact: replace-me@example.com)'
+  CROSSREF_MAILTO: ''
+  COMMERCIAL_MODE: 'false'
+  S2_COMMERCIAL_LICENSE_CONFIRMED: 'false'
+  NOTIFICATIONS_ENABLED: 'false'
+  RESEND_FROM: Research <research@your-verified-domain.example>
+  NOTIFICATION_INTERVAL: '86400'
+  SCHEDULER_POLL_SECONDS: '300'
+  RESEND_DAILY_BUDGET: '90'
+  RESEND_MONTHLY_BUDGET: '2700'

@@ -1,0 +1,23 @@
+# Optional: replace ingress class, hostname and TLS secret. Supply a controller-specific read timeout >=300 seconds for initial digest requests.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paper-aggregator
+  namespace: paper-aggregator
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - papers.example.com
+    secretName: paper-aggregator-tls
+  rules:
+  - host: papers.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: gateway
+            port:
+              number: 80

@@ -1,0 +1,23 @@
+# Replace newName and newTag once. The same application image is used by API, workers, notifications, scheduler and bootstrap/init containers. Secret examples and optional resources are deliberately excluded.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: paper-aggregator
+resources:
+- namespace.yaml
+- configmap.yaml
+- bootstrap-configmap.yaml
+- gateway-configmap.yaml
+- postgres.yaml
+- redis.yaml
+- migrate-job.yaml
+- api.yaml
+- search-worker.yaml
+- notifications.yaml
+- scheduler.yaml
+- gateway.yaml
+- availability.yaml
+- network-policy.yaml
+images:
+- name: paper-aggregator/app
+  newName: docker.io/your-dockerhub-user/paper-aggregator
+  newTag: replace-with-tag

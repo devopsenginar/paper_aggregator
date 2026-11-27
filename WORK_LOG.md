@@ -133,3 +133,13 @@
 - Started the complete stack on desktop-linux with 2 API replicas and 2 search workers. All nine running containers are healthy and grouped as paper-aggregator in Docker Desktop. localhost:5100/ready succeeds and outbound provider HTTPS returns 200 from a Desktop API container.
 - Stopped every native-engine stack service while retaining its volumes for rollback. Removed only the runtime host nftables exceptions previously added for that now-stopped native stack. Docker Desktop does not require them. Local .env.docker now uses BUILD_NETWORK=default; all existing secrets are preserved.
 - Updated the deployment guide and memory to distinguish contexts. Email remains disabled. No unrelated containers were modified.
+
+
+## 2026-11-27 — Kubernetes manifests prepared
+- Added deploy/kubernetes with Kustomize-managed Namespace, ConfigMaps, five Deployments, five Services, PostgreSQL/Redis StatefulSets and persistent volume claims, bootstrap Job, API disruption budget and six ingress NetworkPolicies. API and search workers default to two replicas; notification sender and scheduler remain singleton Recreate deployments.
+- Docker Hub application repository/tag placeholders are centralized in kustomization.yaml and substituted into all ten application/init-container image references. Added a separately applied Secret template with no real credentials; local Secret copies are gitignored. Public service images remain independently editable.
+- Init containers wait for database/Redis readiness and the completed bootstrap marker. The bootstrap Job only waits for the data services, avoiding startup cycles. Kubernetes storage is independent from Docker; documented fresh initialization and restore of the current PostgreSQL database before bootstrap.
+- Added optional Ingress/TLS and API HPA manifests, resource requests/limits, startup/readiness/liveness probes and worker shutdown allowance. The unprivileged Nginx gateway uses the Kubernetes API Service rather than Docker-specific DNS.
+- Added setup, scaling, image-pull, configuration, storage, updates and troubleshooting instructions in deploy/kubernetes/README.md, linked from the project README.
+- Validated offline: kubectl 1.35.0/Kustomize 5.7.1 renders the base; kubeconform strict Kubernetes 1.35.0 schemas validate all 27 resources including the Secret example and optional manifests (zero errors/skips). Additional checks confirmed selectors, Service ports, ConfigMap/Secret/volume references, singleton strategies, bootstrap script syntax and image substitutions. git diff --check passed.
+- No Kubernetes resources were applied, no images were pushed and the running Docker deployment was not modified. Inspection fixes remain deferred.
