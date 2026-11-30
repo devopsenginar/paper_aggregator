@@ -4,17 +4,32 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: sqlite:////data/accounts.sqlite
-      SEARCH_DB_PATH: /data/search.sqlite
+      DATABASE_URL: "postgresql+psycopg2://aggregator:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/paper_aggregator"
+      SEARCH_DATABASE_URL: "postgresql://aggregator:${POSTGRES_PASSWORD}@postgres:5432/paper_aggregator"
     ports:
       - "${APP_PORT:-5100}:5000"
-    volumes:
-      - paper_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:5000/api/health', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aggregator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: paper_aggregator
+    volumes:
+      - postgres_data_fresh:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aggregator -d paper_aggregator"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 volumes:
-  paper_data:
+  postgres_data_fresh:

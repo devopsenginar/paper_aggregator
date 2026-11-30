@@ -12,8 +12,8 @@ terraform/.terraform/
 terraform/*.tfstate
 terraform/*.tfstate.*
 instance/*
-!instance/accounts.sqlite
-!instance/search.sqlite
+instance/accounts.sqlite
+instance/search.sqlite
 *.sqlite-wal
 *.sqlite-shm
 *.sqlite-journal

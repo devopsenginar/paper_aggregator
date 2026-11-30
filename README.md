@@ -1,7 +1,7 @@
 # Paper Aggregator
 
 Düşük kaynaklı tek **FastAPI** servisi: async arXiv + OpenAlex + Crossref araması,
-SQLite cache ve isteğe bağlı araştırma bildirimleri. Mevcut Flask hesap,
+yerel geliştirmede SQLite, Docker Compose'ta PostgreSQL cache'i ve isteğe bağlı araştırma bildirimleri. Mevcut Flask hesap,
 profil, konu takibi ve HTML arayüzü aynı servis içinde korunur. LLM, embedding,
 GPU, Redis veya ayrı worker gerekmez. Değişiklik günlüğü: [WORK_LOG.md](WORK_LOG.md).
 
@@ -22,9 +22,12 @@ http://localhost:5000 · yeni API: `/docs` · hesap API'si: `/swagger-ui`.
 Veritabanları başlangıçta oluşturulur. Alternatif: `paper-aggregator run --port 5000`
 veya `uvicorn app.asgi:create_api --factory --workers 1 --port 5000 --no-access-log`.
 Docker: `.env` hazırlandıktan sonra `docker compose up --build -d`; arayüz
-http://localhost:5100, kalıcı SQLite dosyaları `paper_data` volume'ündedir.
-Mevcut PostgreSQL hesabını kullanmak için `pip install '.[production]'` ve eski
-`DATABASE_URL` kullanılabilir; mevcut hesap verisi otomatik olarak SQLite'a taşınmaz.
+http://localhost:5100. Compose PostgreSQL'i başlatır ve hesap, arama, bildirim
+ve kota tablolarını aynı veritabanında tutar; `postgres_data_fresh` volume'ü kalıcıdır.
+`.env` içindeki `POSTGRES_PASSWORD` değerini güçlü bir parola ile değiştirin.
+Compose yeni, boş bir PostgreSQL veritabanı kullanır; mevcut SQLite dosyalarını
+değiştirmez veya otomatik olarak içe aktarmaz. Yerel `python run.py` SQLite
+varsayılanlarını kullanmaya devam eder.
 
 ## Arama
 
@@ -75,7 +78,8 @@ DELETE /api/saved-searches/{id}
   sayılmaz. arXiv atıf sayısı sağlamaz; tüm arXiv korpusu üzerinde global atıf
   sıralaması garanti edilmez. S2 relevance embedding similarity değildir.
 - Cache kullanıcı + normalize sorgu/filtre kombinasyonuna bağlıdır, 20 dakika
-  sonra yenilenir. SQLite WAL kullanılır; cache TTL ve aday sayıları ayarlanabilir.
+  sonra yenilenir. Yerel çalıştırma SQLite WAL, Compose PostgreSQL kullanır;
+  cache TTL ve aday sayıları ayarlanabilir.
   Oturum kimliği başka kullanıcının verisine erişim vermez. Kaynak listesi değiştiğinde
   yeni cache anahtarı kullanılır. Bir kaynak bozulursa kalan kaynaklar devam eder;
   hata veren kaynağa en az 60 sn, 401/403'te 300 sn ara verilir. Tüm kaynaklar
@@ -96,14 +100,16 @@ Tüm değişkenler ve varsayılanları [.env.example](.env.example) içindedir.
 | Değişken | İşlev |
 |---|---|
 | `SECRET_KEY`, `SESSION_COOKIE_SECURE` | Mevcut hesap çerezleri; HTTPS'de secure=true |
-| `DATABASE_URL`, `SEARCH_DB_PATH` | Hesap DB'si ve SQLite arama/bildirim DB'si |
+| `DATABASE_URL`, `SEARCH_DATABASE_URL` | Hesap ve arama/bildirim veritabanı URL'leri; Compose ikisini PostgreSQL'e yönlendirir |
+| `SEARCH_DB_PATH` | `SEARCH_DATABASE_URL` ayarlı değilse yerel SQLite arama deposunun dosya yolu |
+| `POSTGRES_PASSWORD` | Compose PostgreSQL kullanıcısının parolası |
 | `SEARCH_CACHE_TTL` | Sorgu/metadata TTL, saniye (1200) |
 | `MAX_CACHE_SESSIONS` | Diskte tutulan sorgu snapshot sayısı üst sınırı (200) |
 | `SEARCH_PROVIDERS` | Varsayılan `arxiv,openalex,crossref`; S2 key varsa otomatik eklenir |
 | `ARXIV_CANDIDATES`, `OPENALEX_CANDIDATES`, `CROSSREF_CANDIDATES`, `S2_CANDIDATES`, `MAX_CANDIDATES` | İlk relevance ve azami havuz |
 | `OPENALEX_API_KEY` / `OPEN_ALEX_API_KEY` | OpenAlex key; Bearer header ile gönderilir, URL'ye eklenmez |
 | `OPENALEX_INTERVAL`, `CROSSREF_INTERVAL` | Muhafazakâr pacing: 1 sn / 0,5 sn, tek bağlantı |
-| `OPENALEX_DAILY_REQUEST_LIMIT` | SQLite'ta kalıcı günlük en fazla 500 HTTP denemesi; retry dahil |
+| `OPENALEX_DAILY_REQUEST_LIMIT` | Veritabanında kalıcı günlük en fazla 500 HTTP denemesi; retry dahil |
 | `CROSSREF_MAILTO` | İsteğe bağlı gerçek iletişim e-postası; polite pool |
 | `SEARCH_CONCURRENCY` | Aynı anda arama sayısı (2), bekleyen işler en fazla 8 |
 | `ARXIV_INTERVAL` | En az 3 saniye; tek süreçte tüm aramalar için ortak kilit |
@@ -171,7 +177,7 @@ curl -X POST http://localhost:5000/internal/notifications \
   -H "Authorization: Bearer $SCHEDULER_SECRET"
 ```
 
-Aynı kullanıcı/makale tanımlayıcıları SQLite'ta kaydedilir; tekrar bildirim
+Aynı kullanıcı/makale tanımlayıcıları veritabanında kaydedilir; tekrar bildirim
 engellenir. Ayrılmış e-postalar da bütçeye sayılır. Resend idempotency key ile
 aynı gönderim yeniden denenebilir; 23 saati aşmış belirsiz gönderimler otomatik
 tekrar edilmez, inceleme gerekir ([24 saatlik sağlayıcı penceresi](https://resend.com/docs/dashboard/emails/idempotency-keys)).
@@ -229,7 +235,7 @@ Canlı sonuçlar ve kalan sınırlılıklar [günlükte](WORK_LOG.md) açıkça 
 
 `app/asgi.py` FastAPI + eski hesap köprüsü; `app/search/providers.py` transport/arXiv/S2, `catalogs.py` OpenAlex/Crossref
 adapter; `types.py` model; `ranking.py` normalizasyon/tekilleştirme/RRF;
-`service.py` orkestrasyon; `store.py` SQLite; `app/notifications.py` bildirimler.
+`service.py` orkestrasyon; `store.py` SQLite/PostgreSQL deposu; `app/notifications.py` bildirimler.
 `app/routes`, modeller ve şablonlar mevcut hesap/profil akışını korur.
 
 HTML e-postalar `app/email_content.py` ve `app/templates/email_*.html` üzerinden
@@ -246,8 +252,8 @@ Gerçek `.env` dosyası ve API anahtarları Git'te bulunmaz; ekip bunları ayrı
 özel kanaldan alıp kendi yerel `.env` dosyasına ekler.
 
 Dalı ilk kez klonlayan/checkout yapan geliştirici yerel Python kurulumu ile aynı
-başlangıç verisini kullanır. Docker'ın mevcut named volume'ü ayrı veridir;
-gerekirse bu iki dosyanın yedeğini boş volume'e ayrıca taşıyın. SQLite WAL/SHM
+başlangıç verisini kullanır. Docker Compose PostgreSQL'de ayrı ve başlangıçta boş bir veri kümesi kullanır;
+yerel SQLite kayıtları otomatik içe aktarılmaz. SQLite WAL/SHM
 ve journal dosyaları paylaşılmaz; snapshot SQLite backup API ile oluşturulur.
 
 **Git canlı veritabanı eşitlemesi yapmaz.** Her geliştiricinin sonradan yaptığı

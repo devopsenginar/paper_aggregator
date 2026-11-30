@@ -1,6 +1,7 @@
 """Focused search checks with HTTP mocks; no live quotas required."""
 import asyncio
 import json
+import sqlite3
 import time
 
 import httpx
@@ -191,6 +192,31 @@ def test_cache_expiry_is_not_extended_by_reads(tmp_path):
     state = {"id": "s", "owner": 1, "key": "k", "expires": time.time() - 1}
     store.save(state, 1200)
     assert store.load("s", 1) is None
+
+
+def test_store_upgrades_legacy_sqlite_subscriptions(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE subscriptions (
+            id TEXT PRIMARY KEY, owner INTEGER NOT NULL, name TEXT NOT NULL, query TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 0, consent_at REAL, email TEXT, token TEXT NOT NULL,
+            last_check REAL NOT NULL DEFAULT 0
+        )""")
+        db.execute(
+            """INSERT INTO subscriptions(id,owner,name,query,token)
+            VALUES('old',1,'Legacy','{}','token')"""
+        )
+
+    store = Store(path)
+    with store.connect() as db:
+        row = db.execute(
+            "SELECT last_attempt,follows_account_email,created FROM subscriptions WHERE id=?",
+            ("old",),
+        ).fetchone()
+
+    assert row["last_attempt"] == 0
+    assert row["follows_account_email"] == 1
+    assert row["created"] == 1
 
 
 def test_consent_unsubscribe_quota_and_resend_idempotency(api_client, monkeypatch):

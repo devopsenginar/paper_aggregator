@@ -56,7 +56,12 @@ def create_api(test_config=None, transport=None):
             db.create_all()
             ensure_user_email_schema()
             seed_tags()
-        store = Store(os.getenv("SEARCH_DB_PATH", str(Path(legacy.instance_path) / "search.sqlite")))
+        store = Store(
+            os.getenv(
+                "SEARCH_DATABASE_URL",
+                os.getenv("SEARCH_DB_PATH", str(Path(legacy.instance_path) / "search.sqlite")),
+            )
+        )
         async with httpx.AsyncClient(timeout=httpx.Timeout(12, connect=4), limits=httpx.Limits(max_connections=6, max_keepalive_connections=4),
                 headers={"User-Agent": os.getenv("PROVIDER_USER_AGENT", "PaperAggregator/0.2 (research MVP)")}, transport=transport) as client:
             service = SearchService(store, configured_providers(client, store))

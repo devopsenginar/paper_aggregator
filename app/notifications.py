@@ -1,4 +1,4 @@
-"""Opt-in research digests; SQLite delivery ledger and conservative free-tier budgets."""
+"""Opt-in research digests and conservative free-tier budgets."""
 import asyncio
 import json
 import os
@@ -25,7 +25,7 @@ class Notifications:
     def subscriptions(self, owner):
         with self.store.connect() as db:
             return [dict(row) for row in db.execute(
-                "SELECT id,name,query,email,enabled,consent_at,last_check FROM subscriptions WHERE owner=? ORDER BY rowid DESC", (owner,))]
+                "SELECT id,name,query,email,enabled,consent_at,last_check FROM subscriptions WHERE owner=? ORDER BY created DESC", (owner,))]
 
     def save(self, owner, name, query, consent=False, email=None):
         sid, token, account_email = secrets.token_hex(16), secrets.token_urlsafe(32), self.email_for_user(owner)
@@ -37,10 +37,18 @@ class Notifications:
                 if existing:
                     db.execute("UPDATE subscriptions SET enabled=1,name=?,follows_account_email=? WHERE id=?", (name, int(email == account_email), existing["id"]))
                     return existing["id"], existing["token"]
-            if db.execute("SELECT count(*) FROM subscriptions WHERE owner=?", (owner,)).fetchone()[0] >= 20:
+            if db.execute(
+                "SELECT count(*) AS subscription_count FROM subscriptions WHERE owner=?",
+                (owner,),
+            ).fetchone()["subscription_count"] >= 20:
                 raise ValueError("Maximum 20 saved searches per account")
-            db.execute("INSERT INTO subscriptions(id,owner,name,query,consent_at,email,token,follows_account_email,enabled) VALUES(?,?,?,?,?,?,?,?,?)",
-                       (sid, owner, name, query.model_dump_json(), time.time() if consent else None, email, token, int(email == account_email), int(consent)))
+            db.execute(
+                """INSERT INTO subscriptions(
+                    id,owner,name,query,consent_at,email,token,follows_account_email,enabled,created
+                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (sid, owner, name, query.model_dump_json(), time.time() if consent else None,
+                 email, token, int(email == account_email), int(consent), time.time()),
+            )
         return sid, token
 
     async def initial_digest(self, sid, owner):
@@ -103,12 +111,23 @@ class Notifications:
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             # Reserved/uncertain sends consume quota too; prevents retries exceeding budget.
-            if (db.execute("SELECT count(*) FROM mail_batches WHERE created>=?", (day,)).fetchone()[0] >= daily
-                    or db.execute("SELECT count(*) FROM mail_batches WHERE created>=?", (month,)).fetchone()[0] >= monthly):
+            if (db.execute(
+                    "SELECT count(*) AS batch_count FROM mail_batches WHERE created>=?", (day,)
+                ).fetchone()["batch_count"] >= daily
+                    or db.execute(
+                        "SELECT count(*) AS batch_count FROM mail_batches WHERE created>=?", (month,)
+                    ).fetchone()["batch_count"] >= monthly):
                 return None
-            db.execute("INSERT INTO mail_batches VALUES(?,?,?,0,?)", (batch, sid, time.time(), json.dumps(body)))
+            db.execute(
+                "INSERT INTO mail_batches(id,subscription,created,sent,body) VALUES(?,?,?,0,?)",
+                (batch, sid, time.time(), json.dumps(body)),
+            )
             for key in paper_keys:
-                db.execute("INSERT OR IGNORE INTO deliveries VALUES(?,?,?)", (owner, key, batch))
+                db.execute(
+                    """INSERT INTO deliveries(owner,paper_key,batch) VALUES(?,?,?)
+                    ON CONFLICT(owner,paper_key) DO NOTHING""",
+                    (owner, key, batch),
+                )
         return batch
 
     async def send(self, batch):
@@ -191,7 +210,11 @@ class Notifications:
                                 "SELECT batch FROM deliveries WHERE owner=? AND paper_key=?", (row["owner"], key)).fetchone())), None)
                             if previous:
                                 for key in keys:
-                                    db.execute("INSERT OR IGNORE INTO deliveries VALUES(?,?,?)", (row["owner"], key, previous["batch"]))
+                                    db.execute(
+                                        """INSERT INTO deliveries(owner,paper_key,batch) VALUES(?,?,?)
+                                        ON CONFLICT(owner,paper_key) DO NOTHING""",
+                                        (row["owner"], key, previous["batch"]),
+                                    )
                                 continue
                             selected.append(paper)
                             paper_keys.update(keys)
