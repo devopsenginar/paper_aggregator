@@ -58,6 +58,12 @@ kubectl -n paper-aggregator rollout status deployment/paper-aggregator
 kubectl -n paper-aggregator port-forward svc/paper-aggregator 5100:80
 ```
 
+GKE üzerinde paket ayrıca harici HTTP Ingress oluşturur. Load balancer'ın
+hazırlanması birkaç dakika sürebilir. `kubectl -n paper-aggregator get ingress`
+çıktısındaki `ADDRESS` değerini `http://ADDRESS` olarak açın. Sağlık kontrolü
+`BackendConfig` üzerinden `/api/health` yolunu kullanır. HTTPS için alan adı ve
+sertifika ayrıca yapılandırılmalıdır; mevcut IP geçicidir.
+
 Uygulama http://localhost:5100 üzerinde erişilir. `SESSION_COOKIE_SECURE` ayarını
 TLS ingress/proxy arkasında `true` yapın. PostgreSQL tek replica'dır; PVC için
 cluster'da varsayılan bir `StorageClass` gerekir ve bu kurulum HA/yedekleme

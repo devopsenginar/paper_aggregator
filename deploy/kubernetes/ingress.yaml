@@ -1,0 +1,22 @@
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: paper-aggregator
+spec:
+  healthCheck:
+    type: HTTP
+    requestPath: /api/health
+    port: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paper-aggregator
+  annotations:
+    kubernetes.io/ingress.class: gce
+spec:
+  defaultBackend:
+    service:
+      name: paper-aggregator
+      port:
+        number: 80
