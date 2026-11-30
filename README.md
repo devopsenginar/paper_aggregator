@@ -29,6 +29,42 @@ Compose yeni, boş bir PostgreSQL veritabanı kullanır; mevcut SQLite dosyalar�
 değiştirmez veya otomatik olarak içe aktarmaz. Yerel `python run.py` SQLite
 varsayılanlarını kullanmaya devam eder.
 
+## Kubernetes
+
+`deploy/kubernetes/` Kustomize paketi uygulama `Deployment`/`Service`'ini,
+PostgreSQL `StatefulSet`/headless `Service`'ini ve 5 Gi kalıcı volume talebini
+içerir. `ConfigMap` genel ayarları taşır; `Secret` ise gitignore edilen yerel
+`secrets.env` dosyasından Kustomize `secretGenerator` ile üretilir. SQLite
+dosyaları Kubernetes'e bağlanmaz ve veriler PostgreSQL'e aktarılmaz.
+
+Önce `secrets.env.example` dosyasını kopyalayıp iki gizli değeri ayrı, URL-safe
+rastgele değerlerle değiştirin (`openssl rand -hex 32` uygundur):
+
+```sh
+cp deploy/kubernetes/secrets.env.example deploy/kubernetes/secrets.env
+# secrets.env dosyasını düzenleyin; POSTGRES_PASSWORD ile SECRET_KEY'i değiştirin.
+```
+
+Kubernetes cluster'ınızın erişebildiği `paper_aggregator-web:latest` imajını
+oluşturun/yayınlayın; yerel Docker imajları her cluster tarafından otomatik
+görülmez. Gerekirse imaj adını [app.yaml](deploy/kubernetes/app.yaml) içinde
+değiştirin. Ardından:
+
+```sh
+kubectl kustomize deploy/kubernetes
+kubectl apply -k deploy/kubernetes
+kubectl -n paper-aggregator rollout status statefulset/postgres
+kubectl -n paper-aggregator rollout status deployment/paper-aggregator
+kubectl -n paper-aggregator port-forward svc/paper-aggregator 5100:80
+```
+
+Uygulama http://localhost:5100 üzerinde erişilir. `SESSION_COOKIE_SECURE` ayarını
+TLS ingress/proxy arkasında `true` yapın. PostgreSQL tek replica'dır; PVC için
+cluster'da varsayılan bir `StorageClass` gerekir ve bu kurulum HA/yedekleme
+sağlamaz. Kubernetes Secret değerleri manifestte tutulmaz; cluster'da Secret
+şifrelemesi ve erişim RBAC'ı ayrıca yapılandırılmalıdır. Secret'taki parola
+değişikliği mevcut PostgreSQL rolünün parolasını otomatik döndürmez.
+
 ## Arama
 
 Oturum açtıktan sonra kelime/alan, tarih aralığı, kategori, açık erişim ve minimum

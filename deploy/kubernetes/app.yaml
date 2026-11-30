@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paper-aggregator
+  labels:
+    app.kubernetes.io/name: paper-aggregator
+    app.kubernetes.io/part-of: paper-aggregator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paper-aggregator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paper-aggregator
+        app.kubernetes.io/part-of: paper-aggregator
+    spec:
+      containers:
+        - name: web
+          image: paper_aggregator-web:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: paper-aggregator-config
+            - secretRef:
+                name: paper-aggregator-secrets
+          env:
+            - name: DATABASE_URL
+              value: "postgresql+psycopg2://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
+            - name: SEARCH_DATABASE_URL
+              value: "postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@$(POSTGRES_HOST):$(POSTGRES_PORT)/$(POSTGRES_DB)"
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: paper-aggregator
+  labels:
+    app.kubernetes.io/name: paper-aggregator
+    app.kubernetes.io/part-of: paper-aggregator
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: paper-aggregator
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

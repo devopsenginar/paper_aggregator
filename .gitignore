@@ -18,3 +18,4 @@ instance/search.sqlite
 *.sqlite-shm
 *.sqlite-journal
 evaluation/runs/
+/deploy/kubernetes/secrets.env
