@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingress-not-found
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ingress-not-found
+  template:
+    metadata:
+      labels:
+        app: ingress-not-found
+    spec:
+      containers:
+        - name: not-found
+          image: europe-central2-artifactregistry.gcr.io/gke-release/gke-release/ingress-gce-404-server-with-metrics:v1.42.1@sha256:816362056f656483c8c1519e2061d25e11d00c3d5c0948fa95e074ed16702b27
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingress-not-found
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "ingress-not-found"}'
+spec:
+  selector:
+    app: ingress-not-found
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: ingress-not-found
+spec:
+  healthCheck:
+    type: HTTP
+    requestPath: /healthz
+    port: 8080

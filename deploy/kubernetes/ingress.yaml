@@ -14,9 +14,22 @@ metadata:
   name: paper-aggregator
   annotations:
     kubernetes.io/ingress.class: gce
+    networking.gke.io/managed-certificates: paper-aggregator-cert
+    kubernetes.io/ingress.allow-http: "false"
 spec:
   defaultBackend:
     service:
-      name: paper-aggregator
+      name: ingress-not-found
       port:
         number: 80
+  rules:
+    - host: 8.232.193.135.traefik.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paper-aggregator
+                port:
+                  number: 80

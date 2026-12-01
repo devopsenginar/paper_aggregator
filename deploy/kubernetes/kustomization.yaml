@@ -5,10 +5,11 @@ namespace: paper-aggregator
 resources:
   - namespace.yaml
   - configmap.yaml
-  - postgres.yaml
   - app.yaml
   - ingress.yaml
+  - ingress-not-found.yaml
   - hpa.yaml
+  - certificate.yaml
 
 secretGenerator:
   - name: paper-aggregator-secrets

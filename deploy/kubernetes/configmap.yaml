@@ -3,10 +3,32 @@ kind: ConfigMap
 metadata:
   name: paper-aggregator-config
 data:
-  POSTGRES_USER: aggregator
-  POSTGRES_DB: paper_aggregator
-  POSTGRES_HOST: postgres
+  name: "paper-aggregator-config"
+  POSTGRES_USER: "aggregator"
+  POSTGRES_DB: "paper_aggregator"
+  POSTGRES_HOST: "10.54.96.3"
   POSTGRES_PORT: "5432"
-  SEARCH_PROVIDERS: arxiv,openalex,crossref
-  NOTIFICATIONS_ENABLED: "false"
-  SESSION_COOKIE_SECURE: "false"
+  SEARCH_PROVIDERS: "arxiv,openalex,crossref"
+  NOTIFICATIONS_ENABLED: "true"
+  SESSION_COOKIE_SECURE: "true"
+  SEARCH_CACHE_TTL: "1200"
+  MAX_CACHE_SESSIONS: "200"
+  ARXIV_CANDIDATES: "200"
+  S2_CANDIDATES: "100"
+  MAX_CANDIDATES: "3000"
+  SEARCH_CONCURRENCY: "2"
+  ARXIV_INTERVAL: "3"
+  S2_RPS: "1"
+  PROVIDER_USER_AGENT: "PaperAggregator/0.2 (contact: you@example.com)"
+  COMMERCIAL_MODE: "false"
+  S2_COMMERCIAL_LICENSE_CONFIRMED: "false"
+  PUBLIC_BASE_URL: "https://8.232.193.135.traefik.me"
+  NOTIFICATION_INTERVAL: "86400"
+  RESEND_DAILY_BUDGET: "90"
+  RESEND_MONTHLY_BUDGET: "2700"
+  OPENALEX_CANDIDATES: "100"
+  CROSSREF_CANDIDATES: "100"
+  OPENALEX_INTERVAL: "1"
+  CROSSREF_INTERVAL: "0.5"
+  OPENALEX_DAILY_REQUEST_LIMIT: "500"
+  CROSSREF_MAILTO: ""

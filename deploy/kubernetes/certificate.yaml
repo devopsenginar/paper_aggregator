@@ -1,0 +1,7 @@
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: paper-aggregator-cert
+spec:
+  domains:
+    - 8.232.193.135.traefik.me
