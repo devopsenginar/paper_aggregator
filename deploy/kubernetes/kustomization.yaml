@@ -8,6 +8,7 @@ resources:
   - postgres.yaml
   - app.yaml
   - ingress.yaml
+  - hpa.yaml
 
 secretGenerator:
   - name: paper-aggregator-secrets
